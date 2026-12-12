@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Altura del río</title>
+<meta name="claude:search" content="App para celular que muestra la altura del río en el Río de la Plata según las tablas de marea y el pronóstico del Servicio de Hidrografía Naval. Con el calado del barco y la determinante de un canal pinta en verde, amarillo o rojo las horas en que se puede navegar. Permite elegir el lugar de la determinante y muestra pleamares, bajamares y ventanas de navegación. Similar a una tabla de mareas o calculadora de profundidad.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f1ece3,#11161a);--ink:light-dark(#1c1a17,#ece7de);--mute:light-dark(#6b645a,#9aa3a8);--river:light-dark(#6e5130,#2a2118);--riverInk:#f6efe3;--water:light-dark(#2c6d8c,#5fb0d4);--waterFill:light-dark(#2c6d8c2e,#5fb0d429);--acc:light-dark(#d2451e,#ff7a52);--card:light-dark(#fffdf9,#1a2126);--line:light-dark(#ddd5c8,#2b343a);--ok:light-dark(#2f8f46,#4cc46c);--warn:light-dark(#d9a400,#f2c23a);--bad:light-dark(#d23b2a,#ff6b5a);--okBg:light-dark(#2f8f4626,#4cc46c26);--warnBg:light-dark(#d9a4002e,#f2c23a2a);--badBg:light-dark(#d23b2a1f,#ff6b5a24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+main{max-width:760px;margin:0 auto;padding:0 16px 40px}
+button,input,textarea,select{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--river);color:var(--riverInk);padding:14px 16px 20px}
+header .in{max-width:760px;margin:0 auto}
+.place{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.place select{background:#ffffff1f;color:var(--riverInk);border:0;border-radius:10px;padding:8px 10px;min-height:44px;font:600 18px/1.1 "Barlow Condensed",sans-serif;max-width:100%}
+.place select option{color:#1c1a17}
+.inp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.inp label{font-size:14px;opacity:.95;display:block}
+.inp input{display:block;width:100%;margin-top:4px;min-height:48px;padding:8px 12px;border:0;border-radius:10px;background:#fffdf9;color:#1c1a17;font:700 24px/1 "Barlow Condensed",sans-serif}
+.li{font-size:13px;opacity:.75;margin:6px 0 0}
+.now{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:6px}
+.big{font-size:80px;font-weight:700;letter-spacing:-1px}
+.big small{font-size:30px;font-weight:600;margin-left:4px}
+.trend{font-size:22px;font-weight:600;padding-bottom:10px}
+.src{font-size:13px;opacity:.8;padding-bottom:14px}
+.status{margin-top:10px;border-radius:12px;padding:10px 12px;display:none;font-size:16px;line-height:1.35}
+.status b{font:700 22px/1.1 "Barlow Condensed",sans-serif;display:block}
+.status.ok{background:var(--ok);color:#fff}.status.warn{background:var(--warn);color:#1c1a17}.status.bad{background:var(--bad);color:#fff}
+.next{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.next div{background:#ffffff14;border-radius:10px;padding:8px 12px}
+.next b{display:block;white-space:nowrap;font:600 24px/1.1 "Barlow Condensed",sans-serif}
+.next span{font-size:14px;opacity:.85}
+</style>
+<header><div class="in">
+<div class="place"><select id="lugar" aria-label="Lugar de la determinante"></select></div>
+<div class="inp"><label for="calado">Calado (m)<input id="calado" type="number" step="0.01" min="0" inputmode="decimal" placeholder="ej. 1,60"></label><label for="det">Determinante (m)<input id="det" type="number" step="0.01" inputmode="decimal" placeholder="ej. 0,90"></label></div>
+<p class="li" id="lugInfo"></p>
+<div class="now"><div class="big num" id="hNow">–</div><div class="trend" id="trend"></div><div class="src" id="srcNow"></div></div>
+<div class="status" id="status"></div>
+<div class="next"><div><span>Próxima pleamar (m)</span><b id="nP">–</b><span id="nPh"></span></div><div><span>Próxima bajamar (m)</span><b id="nB">–</b><span id="nBh"></span></div></div>
+</div></header>
+
+<main>
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px}
+.fc{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.fc .dot{flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px;background:var(--mute)}
+.fc.live .dot{background:var(--ok)}.fc.old .dot{background:var(--warn)}
+.fc p{margin:2px 0 0;color:var(--mute)}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--water);border-color:var(--water);color:#fff}
+#chart{width:100%;height:300px;display:block;touch-action:pan-y}
+#read{font-size:15px;color:var(--mute);min-height:24px;margin-top:6px}
+#read b{color:var(--ink)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:6px}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+</style>
+<p class="card" style="font-size:14px;margin-top:16px;border-color:var(--warn)"><b>Ayuda para planificar, no para navegar.</b> Esta página usa los datos públicos del Servicio de Hidrografía Naval, pero no es un producto oficial. Antes de pasar un canal con poco margen, verificá con la información oficial y las condiciones del momento.</p>
+<section class="card fc" id="fcBox"><span class="dot"></span><div><b id="fcT">Pronóstico SHN</b><p id="fcP">Buscando pronóstico…</p></div></section>
+
+<section class="card">
+<div class="seg" id="seg"><button data-h="24" aria-pressed="true">24 h</button><button data-h="72" aria-pressed="false">3 días</button><button data-h="168" aria-pressed="false">7 días</button></div>
+<h3 id="chT" style="font:700 20px/1.15 'Barlow Condensed',sans-serif;margin:0 0 2px"></h3><p class="sub" id="chS" style="margin:0 0 6px;font-size:14px"></p>
+<svg id="chart" role="img" aria-label="Gráfico de altura del río"></svg>
+<div id="read">Tocá o arrastrá sobre el gráfico para ver la altura en cada hora.</div>
+<div class="leg" id="leg"></div>
+</section>
+
+<style>
+h2{font-size:26px;font-weight:700;margin:24px 0 4px}
+.sub{color:var(--mute);font-size:15px;margin:0}
+.day{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:8px}
+.day:first-child{border-top:0}
+.day .d{font-weight:600}
+.day .d small{display:block;color:var(--mute);font-weight:400}
+.evs{display:flex;flex-wrap:wrap;gap:6px}
+.ev{border-radius:8px;padding:4px 8px;font-size:15px;background:var(--bg);white-space:nowrap}
+.ev.P{box-shadow:inset 3px 0 var(--water)}.ev.B{box-shadow:inset 3px 0 var(--acc)}
+.ev.ok{background:var(--okBg);box-shadow:inset 0 0 0 1.5px var(--ok)}.ev.warn{background:var(--warnBg);box-shadow:inset 0 0 0 1.5px var(--warn)}.ev.bad{background:var(--badBg);box-shadow:inset 0 0 0 1.5px var(--bad)}
+.ev b{font-family:"Barlow Condensed",sans-serif;font-size:18px}
+.ev em{font-style:normal;font-size:12px;color:var(--mute);margin-left:4px}
+.win{border-radius:8px;padding:4px 8px;font-size:15px;white-space:nowrap}
+.win.ok{background:var(--okBg)}.win.warn{background:var(--warnBg)}.win.bad{background:var(--badBg)}
+</style>
+<div id="winSec" hidden>
+<h2>Cuándo se puede pasar</h2>
+<p class="sub" id="winSub"></p>
+<section class="card" id="wins" style="margin-top:8px"></section>
+</div>
+
+<h2>Pleamares y bajamares</h2>
+<section class="card" id="days" style="margin-top:8px"></section>
+
+<style>
+details.card summary{cursor:pointer;font-weight:600;min-height:28px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 8em;gap:10px;align-items:center;margin-top:12px}
+.f label{font-size:15px}.f label small{display:block;color:var(--mute)}
+.f input,.f select{font-size:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%;min-height:44px}
+textarea{width:100%;min-height:110px;font-size:14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px;margin-top:8px;font-family:ui-monospace,monospace}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--water);background:var(--water);color:#fff;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--water)}
+.note{font-size:14px;color:var(--mute);margin-top:18px}
+.note a,.card a{color:var(--water)}
+.msg{font-size:14px;color:var(--mute);margin-top:6px}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0 4px}
+</style>
+
+
+<details class="card">
+<summary>Ajuste manual</summary>
+<div class="f"><label for="off">Corrección manual (m)<small>Se suma a todo. Dejala en 0 salvo que sepas que el río está distinto a lo previsto.</small></label><input id="off" type="number" step="0.05" inputmode="decimal" value="0"></div>
+</details>
+
+<p class="note">Alturas en metros sobre el plano de reducción de cada puerto (el “0” de las cartas). Orden de prioridad: pronóstico del <a href="https://www.hidro.gov.ar/oceanografia/pronostico.asp">SHN</a> con efecto del viento; luego la perspectiva del día siguiente; luego las tablas de marea oficiales del SHN (diciembre 2026). Desde el 1 de enero de 2027, hasta que el SHN publique las tablas nuevas, la marea astronómica es una estimación calculada a partir de las tablas 2025–2026 (error típico de 5 a 15 cm): con un margen chico, verificá antes de salir. Banco Chico, Km 153 y Punta Piedras usan las diferencias de hora y altura que publica el SHN; Núñez, Olivos, Canal Costanero y San Isidro se interpolan entre Buenos Aires y San Fernando según la ubicación de su determinante.</p>
+</main>
+
+<script>
+{
+const SHN={"BSAS":{"z":0.8969,"co":"0.0712,0.0435,-0.0242,-0.0051,-0.0116,0.0178,0.0102,0.0146,0.0003,0.0038,-0.0365,0.0097,-0.1111,-0.0614,-0.0096,-0.007,0.0067,0.0329,0.0284,0.0813,-0.0039,0.0002,-0.0015,-0.0014,-0.0012,-0.0008,-0.0105,0.0018,0.0034,0.0066,-0.0837,-0.0278,-0.0096,0.0105,-0.171,-0.2448,-0.0117,0.0069,0.0387,0.0227,-0.0111,-0.006,0.004,-0.0027,0.0025,0.0001,0.0211,0.0075,-0.0007,-0.002,-0.0036,-0.0092,0.0026,0.002,0.0146,0.0061,0.0078,0.0051,0.0039,-0.0029,-0.0025,-0.0013,0.0025,0.003,0.0003,-0.0003,0.0087,-0.0007,-0.0037,0.0097,-0.0301,0.0083,0.001,-0.0044,0.0038,-0.0069,-0.0052,0.0005,-0.0009,0,-0.0014,0.0036","dec":"8.167 dj.65 72.88 aq.45 as.165 d8.64 7j.86 a8.46 b2.162 cv.64 7x.88 a0.49 b3.158 ci.64 88.92 a4.54 aw.152 c3.64 8l.99 ae.59 ai.145 bp.64 8y.106 ar.66 a2.138 bb.64 9b.114 b4.72 9k.129 az.63 9p.121 bf.77 90.120 aq.61 a2.126 bp.81 89.112 ar.59 ac.131 bz.84 78.105 b6.56 ak.134 c8.86 6c.101 bj.54 as.137 cg.85 5s.97 bp.51 az.139 cm.84 5f.93 bq.49 b7.141 cs.82 53.89 bq.47 bg.144 cy.80 4q.87 bs.46 bn.146 d1.79 4m.85 bs.46 bt.147 cz.78 4v.86 bn.47 bw.148 cr.77 5h.89 bf.51 bs.147 ch.76 6d.96 b9.56 bf.145 c4.74 79.106 bi.61 an.142 bt.71 80.119 c3.66 9l.136 bl.67 8k.133 cn.68 8n.129 bh.62 91.146 d0.70 7x.121 bg.55 9e.157 d8.70 7c.113 bj.49 9q.165 db.70 6v.105 bn.44 a2.170 da.71 6j.99 bp.40 ag.172 d2.71 6f.94 bo.38 at.172 cr.71 6n.92 be.39 b4.169 cf.72 75.93 az.43"},"SANF":{"z":0.89,"co":"0.0585,0.0267,-0.0243,-0.0064,0.0005,0.0145,0.0011,0.0456,0.001,0.0006,-0.0251,-0.0012,-0.1016,-0.1003,-0.0036,-0.0047,0.0004,0.0473,0.0428,0.1087,-0.0003,0.0051,-0.0019,-0.0012,0.0018,0.0005,-0.0107,-0.0065,0.0031,0.0068,-0.0602,-0.0477,-0.0112,0.0016,-0.072,-0.2917,-0.011,0.0027,0.033,0.0338,-0.0072,-0.0115,0.0043,0.0046,0.0008,-0.001,0.009,0.0234,0.0002,-0.0062,0.0091,-0.0235,0.0001,0.0034,0.0053,0.0145,-0.0111,0.0063,0.0057,0.0017,-0.0015,-0.0082,-0.0036,0.003,-0.0018,-0.0001,0.0106,0.0072,-0.0102,-0.0014,-0.025,-0.0223,0.0034,-0.002,0.0113,0.0008,-0.0027,-0.0033,0.0008,-0.0004,-0.0026,-0.0014","dec":"1w.174 dm.68 4r.77 cs.41 at.170 ds.64 60.71 aw.42 b9.166 dt.59 7k.72 8y.46 bg.160 dl.56 7u.79 8u.53 bb.154 d8.55 82.89 99.61 au.147 cw.55 8b.101 9y.69 a3.140 cl.57 8l.113 ao.77 9a.132 cb.58 8w.124 bc.83 8h.125 c3.59 98.133 bu.88 7q.117 bz.58 9l.140 c6.91 6x.109 c3.56 9x.145 ce.91 5r.102 cp.53 a9.148 ci.89 4f.96 dn.50 aj.149 cl.86 3o.91 e2.46 as.149 co.82 3c.86 e3.43 b1.149 cr.78 39.82 dw.41 ba.148 cu.75 3b.79 dj.41 bj.148 cw.73 3n.78 cz.42 bt.148 cv.72 4c.79 c8.45 bw.147 cu.72 5m.85 b2.51 bt.146 cs.71 78.97 9u.60 bh.144 cr.70 84.112 9t.69 am.139 cr.67 8m.129 b0.77 8x.132 cr.62 8z.145 c1.81 7i.124 cu.55 9a.158 cm.81 6j.114 cx.47 9l.167 cx.78 5u.103 d1.40 9x.172 d3.74 5a.92 d4.34 aa.174 d4.70 4x.84 d3.30 ap.172 d2.67 4w.77 cr.31 b4.169 cy.65 5z.74 be.35"},"LPLA":{"z":0.9043,"co":"0.0874,0.0545,-0.009,-0.0019,-0.0411,0.0474,-0.0022,0.0119,0.0132,0.0043,-0.0276,0.0146,-0.1173,-0.0188,-0.0084,-0.001,0.0011,0.0286,0.0423,0.0551,0.0077,-0.0014,0.0099,0.0006,0.0002,-0.0005,-0.0043,0.005,0.0099,0.0018,-0.0617,0.0508,0.0021,0.0116,-0.2565,0.0119,0.0011,0.0043,0.0338,-0.0265,-0.0102,0.0076,0.0083,-0.0025,0.0012,0,0.0057,-0.0163,-0.0052,0.0018,-0.0105,0.0065,0.0002,-0.0056,-0.0061,-0.0096,-0.0125,-0.001,-0.0024,0.0004,0.0049,0.001,0.001,-0.001,0.0011,-0.0003,-0.003,-0.0019,0.004,-0.0074,0.0263,0,0.0002,0.0046,-0.0039,0.0089,0.0038,-0.0051,-0.0007,0.0001,-0.0044,-0.0014","dec":"a9.76 66.93 bm.43 bn.152 cm.76 5x.89 bk.44 c0.150 ce.77 63.88 bc.47 c1.147 c4.76 6l.90 b6.51 bq.143 br.76 7b.94 b6.57 b4.137 bd.75 84.100 ba.64 ac.131 b7.73 8u.105 bd.72 9i.125 b7.71 9h.111 be.79 8q.119 bc.68 9z.115 bb.85 86.114 bg.66 ad.119 b5.89 7r.110 bj.63 ao.122 b2.92 78.105 bp.60 b0.124 b7.92 65.101 c9.57 bg.126 bg.91 54.98 cq.54 bs.128 bs.89 4j.95 cu.51 c1.130 c2.88 47.93 ct.49 c5.133 cb.87 42.91 cq.47 c5.135 ce.86 49.91 cj.48 c3.136 c8.86 4z.93 c7.50 bv.137 bw.86 61.98 bw.54 bi.136 bh.84 76.106 bu.59 at.134 b8.81 83.115 c4.64 9w.131 b6.76 8r.126 ch.68 8y.126 b7.69 99.136 cs.71 84.121 bc.61 9o.144 cw.74 7h.116 bh.54 a3.151 cv.77 6y.110 bo.47 al.155 cm.79 6k.105 bu.41 b5.157 c9.81 69.102 bz.38 bo.157 bt.83 64.99 c1.38 c2.155 bg.84 67.98 bz.42"},"MAGA":{"z":0.9045,"co":"0.0842,0.0136,-0.0053,-0.0039,-0.0119,0.0078,-0.0092,0.0179,0.0007,0.0002,-0.0394,-0.0145,-0.0545,-0.0964,-0.0031,-0.0089,-0.0137,0.0154,-0.0062,0.0582,-0.003,-0.0036,0.0007,0.0015,0.0016,-0.0002,-0.0048,-0.0054,0,0.0107,-0.0375,-0.0533,-0.0105,0.0022,0.0448,-0.1932,-0.0244,-0.0092,0.0179,0.0379,-0.0049,-0.0071,-0.0005,0.0038,-0.0032,0.0077,-0.009,0.0178,-0.0032,-0.0016,0.0098,-0.0019,-0.0009,0.002,-0.0079,0.0044,-0.0093,0.0124,0.0028,0.0005,0.0054,-0.0052,-0.0036,0.0048,-0.0008,0.0018,0.0001,0.0031,-0.0059,-0.0034,0.0029,-0.0011,0.0033,-0.0016,0.0009,0.0059,0.0006,0.0064,0.0019,-0.0008,0.0004,0.007","dec":"3s.156 by.86 5g.96 d8.65 b5.153 bu.87 59.91 dl.62 az.148 eo.85 5c.89 au.61 ar.141 ef.82 5m.90 b3.62 aj.133 dw.79 69.93 b8.64 ac.126 d0.77 9h.99 90.67 a0.120 b4.74 b2.106 9g.70 9g.116 az.72 9q.113 bb.76 90.112 ay.70 9u.119 bk.81 8o.109 ax.69 a0.122 bq.87 8c.107 aw.69 a8.125 bu.91 6j.104 c6.69 aq.126 bu.92 5z.102 c7.69 bd.127 bq.93 5s.100 c5.69 br.129 bi.91 5r.97 c1.68 c2.130 bb.90 5s.94 bt.68 cf.132 b5.88 5w.93 be.67 cu.133 b1.88 66.93 aw.67 d6.133 b0.88 6i.96 am.68 d8.132 ax.88 6u.102 ar.71 cz.131 ao.88 79.111 bd.73 c7.129 ac.87 7t.121 c9.75 b1.128 a0.85 8n.133 cl.77 a3.125 9s.81 a7.144 bq.80 9g.122 9u.77 aq.153 br.84 7y.117 ax.73 b0.158 bx.87 6u.113 bs.68 b7.159 bz.90 66.108 ch.64 b6.157 bx.91 5n.104 da.60 ay.153 br.90 5c.100 dt.57 at.148 bk.89 5b.97 e2.57"},"OYAR":{"z":0.9073,"co":"0.0476,0.0392,-0.0116,-0.0144,-0.0048,0.0142,0.015,0.0304,0,0.0036,-0.0043,0.0374,-0.0924,0.0898,-0.0055,-0.0009,0.022,0.0023,0.0531,-0.0093,0.0017,0.0037,0.0005,0.0009,0.0004,-0.001,0.0089,0.0028,0.0006,-0.0127,0.0774,0.0836,0.0162,-0.007,0.0571,0.3312,0.0086,-0.0026,-0.0348,-0.0386,0.0105,0.0146,-0.0015,0.0015,-0.0023,0.0001,-0.0086,0.0088,0.0032,0.0014,0.0108,-0.0017,0.0009,0.0044,0.0134,0.0002,0.0242,0.0134,0.0039,0,-0.0102,-0.0005,0.0024,-0.0001,0.0007,0.0007,0.0022,-0.0011,0.0141,0.0022,0.0154,0.0257,-0.0039,0.0018,-0.006,-0.0001,0.0025,-0.0024,-0.001,0,0.0021,0.0039","dec":"46.60 6p.102 c3.37 ax.157 c5.63 6p.98 c2.39 bk.155 bh.64 7d.96 bj.41 bj.152 ba.65 8d.99 as.44 b8.147 b6.65 8p.103 as.48 au.142 b3.65 8s.109 az.53 ak.135 aw.65 8t.115 ba.60 a9.128 aq.65 8r.120 bo.66 9r.122 aq.64 8s.125 c0.72 8s.116 b7.63 8y.128 c6.77 7v.112 bp.61 99.131 c8.80 7f.109 bu.59 9l.132 c8.82 74.107 bw.56 9v.133 c9.82 6u.104 bw.53 a7.133 c9.82 6j.101 bx.51 aj.134 c8.81 68.99 bz.50 av.135 c6.81 61.98 bz.48 b7.137 c1.81 61.99 bz.48 bd.139 bw.81 69.101 bz.48 ba.140 bu.81 6n.106 by.48 ay.141 bu.79 75.114 c2.50 ad.140 bw.76 7k.125 cc.51 9m.138 by.71 7x.137 co.52 8u.134 c0.64 89.149 cy.54 87.129 c2.56 8j.159 d5.55 7p.123 c3.47 8v.165 d6.57 7a.118 c6.39 99.167 d2.60 6z.113 c7.33 9w.166 cn.63 6r.110 ca.30 at.164 bu.66 6n.107 cd.31 bg.160 b6.69 6s.106 cc.35 bm.155"}};
+const TZ='America/Argentina/Buenos_Aires',H=3600e3,MIN=60e3;
+const PORTS={BSAS:'Puerto de Buenos Aires',SANF:'San Fernando',LPLA:'La Plata',MAGA:'Isla Martín García',OYAR:'Canal Punta Indio (Oyarvide, Km 133)'};
+const ZONE={BSAS:'interior',SANF:'interior',LPLA:'interior',MAGA:'interior',OYAR:'exterior'};
+const PRESETS=[
+ {id:'BSAS',name:'Puerto de Buenos Aires',base:'BSAS',dtP:0,dtB:0,dhP:0,dhB:0},
+ {id:'NUNE',name:'Puerto Núñez',base:'BSAS',interp:0.284,pos:'S 34° 32,09′ W 58° 26,9′'},
+ {id:'OLIV',name:'Puerto de Olivos',base:'BSAS',interp:0.495,pos:'S 34° 30,33′ W 58° 28,45′'},
+ {id:'COST',name:'Canal Costanero',base:'BSAS',interp:0.747,pos:'S 34° 27,6′ W 58° 29,4′'},
+ {id:'SISI',name:'Puerto de San Isidro',base:'BSAS',interp:0.84,pos:'S 34° 26,9′ W 58° 30,2′'},
+ {id:'SANF',name:'San Fernando',base:'SANF',dtP:0,dtB:0,dhP:0,dhB:0},
+ {id:'LPLA',name:'La Plata',base:'LPLA',dtP:0,dtB:0,dhP:0,dhB:0},
+ {id:'MAGA',name:'Isla Martín García',base:'MAGA',dtP:0,dtB:0,dhP:0,dhB:0},
+ {id:'OYAR',name:'Canal Punta Indio (Oyarvide, Km 133)',base:'OYAR',dtP:0,dtB:0,dhP:0,dhB:0},
+ {id:'BCHI',name:'Banco Chico',base:'BSAS',dtP:-180,dtB:-204,dhP:0,dhB:0},
+ {id:'K153',name:'Canal Punta Indio (Km 153)',base:'BSAS',dtP:-356,dtB:-380,dhP:-0.05,dhB:-0.07},
+ {id:'PPIE',name:'Punta Piedras',base:'BSAS',dtP:-430,dtB:-443,dhP:0.22,dhB:-0.10}];
+const store={get(k,d){try{const v=localStorage.getItem('altura-rio.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('altura-rio.'+k,JSON.stringify(v))}catch(e){}}};
+const S={lugar:store.get('lugar','BSAS'),calado:store.get('calado',null),dets:store.get('dets',{}),custom:store.get('custom',[]),off:store.get('off',0),hrs:store.get('hrs',24),paste:store.get('paste',null)};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fT=(t,o)=>new Intl.DateTimeFormat('es-AR',Object.assign({timeZone:TZ},o)).format(t);
+const hm=t=>fT(t,{hour:'2-digit',minute:'2-digit',hour12:false});
+const m2=h=>(h<0?'−':'')+Math.abs(h).toFixed(2).replace('.',',');
+const cm=h=>(h>=0?'+':'−')+Math.round(Math.abs(h)*100)+' cm';
+const dayKey=t=>fT(t,{year:'numeric',month:'2-digit',day:'2-digit'});
+const num=v=>{const x=parseFloat(String(v??'').replace(',','.'));return isFinite(x)?x:null};
+
+/* ---------- tablas oficiales SHN (dic 2026) ---------- */
+const TAB={};
+for(const p in SHN){let prev=Date.UTC(2026,11,1,3)/MIN;const ev=SHN[p].dec.split(' ').map(tok=>{const [a,b]=tok.split('.');prev+=parseInt(a,36);return {t:prev*MIN,h:+b/100}});
+ ev.forEach((e,i)=>{const p_=ev[i-1]?.h,n_=ev[i+1]?.h;e.k=(p_==null?e.h>n_:n_==null?e.h>p_:e.h>p_&&e.h>n_)?'P':'B';e.src='tabla'});TAB[p]=ev}
+
+/* ---------- modelo armónico (para después de la tabla) ---------- */
+const SP=[0.0410686,0.0821373,1.0158958,1.0980331,12.8542862,13.3986609,13.9430356,14.4966939,14.9589314,15.0410686,15.5854433,16.1391017,27.4238337,27.8953548,27.9682084,28.4397295,28.5125831,28.9841042,29.5284789,30,30.0821373,30.5443747,31.0158958,42.9271398,43.4761563,44.0251729,45.0410686,57.4238337,57.9682084,58.4397295,58.9841042,59.0662415,60,73.009277,86.407938,86.9523127,87.4238337,87.9682084,115.9364166,116.9523127,144.920521];
+const R=Math.PI/180,T0=Date.UTC(2026,0,1);
+const CO={};for(const p in SHN)CO[p]=SHN[p].co.split(',').map(Number);
+function nodal(t){const T=(t-Date.UTC(2000,0,1,12))/(36525*86400e3),N=(125.04452-1934.136261*T)*R,c=Math.cos,s=Math.sin;
+ const f=1.0004-0.0373*c(N)+0.0002*c(2*N),u=-2.14*s(N),fk=1.006+0.115*c(N)-0.0088*c(2*N)+0.0006*c(3*N),uk=-8.86*s(N)+0.68*s(2*N)-0.07*s(3*N),fo=1.0089+0.1871*c(N)-0.0147*c(2*N)+0.0014*c(3*N),uo=10.8*s(N)-1.34*s(2*N)+0.19*s(3*N),f2=1.0241+0.2863*c(N)+0.0083*c(2*N)-0.0015*c(3*N),u2=-17.74*s(N)+0.68*s(2*N)-0.04*s(3*N);
+ return [[1,0],[1,0],[f,-u],[1.043+0.414*c(N),-23.7*s(N)+2.7*s(2*N)-0.4*s(3*N)],[fo,uo],[fo,uo],[fo,uo],[f,0],[1,0],[fk,uk],[1.0129+0.1676*c(N),-12.94*s(N)],[1.1027+0.6504*c(N),-36.68*s(N)],[f*f,2*u],[f,u],[f,u],[f,u],[f,u],[f,u],[f,u],[1,0],[f2,u2],[f*f,0],[f,-u],[f*fo,u+uo],[f**1.5,1.5*u],[f*fk,u+uk],[fk,uk],[f*f,2*u],[f*f,2*u],[f,u],[f,u],[f*fk,u+uk],[1,0],[f*f*fk,2*u+uk],[f**3,3*u],[f**3,3*u],[f*f,2*u],[f*f,2*u],[f**4,4*u],[f**3,3*u],[f**5,5*u]]}
+function model(p,t,nd){const co=CO[p],th=(t-T0)/H;let s=SHN[p].z;for(let i=0;i<SP.length;i++){const [f,u]=nd[i],a=SP[i]*R*th+u*R;s+=f*(co[2*i]*Math.cos(a)+co[2*i+1]*Math.sin(a))}return s}
+const mCache={};
+function modelEvents(p,t0,t1){const key=p+Math.floor(t0/86400e3);if(mCache[key]&&mCache[key].t1>=t1)return mCache[key].ev;
+ const st=10*MIN,out=[],nd=nodal((t0+t1)/2);let a=model(p,t0-st,nd),b=model(p,t0,nd);
+ for(let t=t0;t<=t1;t+=st){const c=model(p,t+st,nd);if((b-a)*(c-b)<=0&&b!==a){const den=a-2*b+c,o=den?.5*(a-c)/den:0;const tt=t+o*st;out.push({t:tt,h:model(p,tt,nd),k:b>a?'P':'B',src:'modelo'})}a=b;b=c}
+ // quitar ondulaciones chicas (pares de extremos con menos de 4 cm de diferencia)
+ let ch=true;while(ch){ch=false;for(let i=0;i<out.length-1;i++){if(Math.abs(out[i].h-out[i+1].h)<0.04){out.splice(i,2);ch=true;break}}}
+ for(let i=1;i<out.length;i++)if(out[i].k===out[i-1].k){const keep=(out[i].k==='P')===(out[i].h>out[i-1].h)?i:i-1;out.splice(keep===i?i-1:i,1);i--}
+ mCache[key]={t1,ev:out};return out}
+function astro(p,t0,t1){const tab=TAB[p],end=tab[tab.length-1].t;let ev=tab.filter(e=>e.t>=t0&&e.t<=t1);
+ if(t1>end){const m=modelEvents(p,Math.max(t0,end)+H,t1).filter(e=>e.t>end+2*H);if(m.length&&m[0].k===ev[ev.length-1]?.k)m.shift();ev=ev.concat(m)}
+ if(t0<tab[0].t)ev=modelEvents(p,t0,tab[0].t-H).filter(e=>e.t<tab[0].t-2*H).concat(ev);
+ return ev.map(e=>Object.assign({},e))}
+
+/* ---------- pronóstico SHN ---------- */
+const NUMW=[['NOVENTA',.9],['OCHENTA',.8],['SETENTA',.7],['SESENTA',.6],['CINCUENTA',.5],['CUARENTA',.4],['TREINTA',.3],['VEINTICINCO',.25],['VEINTE',.2],['QUINCE',.15],['DIEZ',.1],['CINCO',.05]];
+function partVal(s){s=s.toUpperCase();if(/COINCID|IGUAL/.test(s))return 0;let v=null;const d=s.match(/(\d+(?:[.,]\d+)?)\s*(CM|CENT|M\b|METRO)/);if(d)v=parseFloat(d[1].replace(',','.'))/(/CM|CENT/.test(d[2])?100:1);else{if(/UN METRO/.test(s))v=1;else{let acc=0,f=false;for(const [w,n] of NUMW)if(new RegExp('\\b'+w+'\\b').test(s)){acc+=n;f=true;if(n>=.3)break}if(/Y CINCO/.test(s)&&f)acc+=.05;if(f)v=acc}}if(v==null)return null;if(/DEBAJO|POR BAJO|INFERIOR|MENOS/.test(s))v=-v;return v}
+function ramp(txt){if(!txt)return null;const parts=txt.split(/LUEGO|PARA LUEGO|Y LUEGO/i).map(partVal);if(parts.some(v=>v==null))return null;return parts.length===1?[parts[0],parts[0]]:[parts[0],parts[parts.length-1]]}
+function portCode(name){const n=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();if(/FERNANDO/.test(n))return 'SANF';if(/BUENOS AIRES/.test(n))return 'BSAS';if(/LA PLATA/.test(n)&&!/RIO DE LA PLATA/.test(n))return 'LPLA';if(/MARTIN GARCIA/.test(n))return 'MAGA';if(/OYARVIDE|KM 133/.test(n))return 'OYAR';return null}
+const ld=(d,hhmm)=>{const [D,M,Y]=d.split('/').map(Number),[h,m]=hhmm.split(':').map(Number);return Date.UTC(Y,M-1,D,h+3,m)};
+function fromApi(j){if(!j||!j.zonas)return null;const fc={desde:Date.parse(j.desde),hasta:Date.parse(j.hasta),fecha:j.fecha,tipo:j.tipo,ports:{},zones:{},persp:{},perspTxt:{},corrTxt:{}};
+ if(j.fechaPerspectiva){const [y,m,d]=j.fechaPerspectiva.split('-').map(Number);fc.perspDay=Date.UTC(y,m-1,d,3)}
+ for(const z of j.zonas){const zk=/EXTERIOR/i.test(z.zona)?'exterior':'interior';fc.zones[zk]=ramp(z.correccion);fc.persp[zk]=ramp(z.perspectiva);fc.perspTxt[zk]=z.perspectiva;fc.corrTxt[zk]=z.correccion;
+  for(const p of z.puertos||[]){const c=portCode(p.puerto);if(!c)continue;fc.ports[c]=(p.valores||[]).filter(v=>/\d/.test(v.hora)&&/\d/.test(v.altura)).map(v=>({t:ld(v.fecha,v.hora),h:parseFloat(String(v.altura).replace(',','.')),k:/PLEA/i.test(v.extremo)?'P':'B',src:'pronóstico'}))}}
+ return fc}
+function fromPaste(txt){const L=txt.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);const j={zonas:[]};let z=null,cur=null,mode='';
+ const vd=txt.match(/DESDE LAS\s+(\d{1,2}:\d{2})\s*Hs?\s*DE\s*(\d{2}\/\d{2}\/\d{4})\s*HASTA LAS\s+(\d{1,2}:\d{2})\s*Hs?\s*DE\s*(\d{2}\/\d{2}\/\d{4})/i);
+ const pd=txt.match(/PERSPECTIVAS? VALIDAS? PARA EL DIA\s+(\d{1,2})\s+DE\s+([A-ZÁÉÍÓÚ]+)\s+DE\s+(\d{4})/i);
+ const MES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+ let inPersp=false;const persp={};
+ for(let i=0;i<L.length;i++){const l=L[i],U=l.toUpperCase();
+  if(/PERSPECTIVA/.test(U)){inPersp=true;continue}
+  if(/^RIO DE LA PLATA (INTERIOR|EXTERIOR)/.test(U.normalize('NFD').replace(/[\u0300-\u036f]/g,''))){const zn=/EXTERIOR/.test(U)?'Rio de la Plata Exterior':'Rio de la Plata Interior';if(inPersp){persp[zn]=L[i+1]||'';continue}z={zona:zn,puertos:[],correccion:''};j.zonas.push(z);mode='corr';continue}
+  if(!z||inPersp)continue;
+  if(mode==='corr'&&/(SOBRE|DEBAJO|COINCID)/.test(U)&&!/^CORRECCI/.test(U)){z.correccion=l;mode='';continue}
+  const m=l.match(/^(.*?)\s*(PLEAMAR|BAJAMAR)\s+(\d{1,2}:\d{2}|---)\s+([\d.,]+|---)\s+(\d{2}\/\d{2}\/\d{4}|---)/i);
+  if(m){if(m[1]&&m[1].trim()){cur={puerto:m[1].trim(),valores:[]};z.puertos.push(cur)}if(cur)cur.valores.push({extremo:m[2],hora:m[3],altura:m[4],fecha:m[5]})}}
+ for(const z2 of j.zonas)z2.perspectiva=persp[z2.zona]||'';
+ if(vd){j.desde=new Date(ld(vd[2],vd[1])).toISOString();j.hasta=new Date(ld(vd[4],vd[3])).toISOString();j.fecha=vd[2]}
+ if(pd){const mi=MES.indexOf(pd[2].toUpperCase());if(mi>=0)j.fechaPerspectiva=pd[3]+'-'+String(mi+1).padStart(2,'0')+'-'+String(pd[1]).padStart(2,'0')}
+ const fc=fromApi(j);if(!fc||!Object.keys(fc.ports).length)return null;return fc}
+let FC_DB=null,FC_PASTE=null;
+const FC=()=>{const a=[FC_DB,FC_PASTE].filter(Boolean).filter(f=>isFinite(f.desde));a.sort((x,y)=>y.desde-x.desde);return a[0]||null};
+
+function withForecast(p,ev,fc){if(!fc)return ev;const zk=ZONE[p];
+ const fev=fc.ports[p]||[];const used=new Set();
+ for(const f of fev){let bi=-1,bd=3.5*H;ev.forEach((e,i)=>{const d=Math.abs(e.t-f.t);if(d<bd&&!used.has(i)){bd=d;bi=i}});
+  if(bi>=0){used.add(bi);ev[bi]=Object.assign({},f,{k:ev[bi].k})}else ev.push(Object.assign({},f))}
+ ev.sort((a,b)=>a.t-b.t);
+ const cr=fc.zones[zk];if(cr&&isFinite(fc.desde)&&isFinite(fc.hasta))for(const e of ev){if(e.src!=='tabla'&&e.src!=='modelo')continue;if(e.t>=fc.desde&&e.t<=fc.hasta){const fr=(e.t-fc.desde)/(fc.hasta-fc.desde);e.h+=cr[0]+(cr[1]-cr[0])*fr;e.src='pronóstico'}}
+ const pr=fc.persp[zk];if(pr&&fc.perspDay)for(const e of ev){if(e.src!=='tabla'&&e.src!=='modelo')continue;if(e.t>=fc.perspDay&&e.t<fc.perspDay+86400e3){const fr=(e.t-fc.perspDay)/86400e3;e.h+=pr[0]+(pr[1]-pr[0])*fr;e.src='perspectiva'}}
+ return ev}
+
+/* ---------- lugares ---------- */
+const LUG=()=>PRESETS;
+const lugar=()=>LUG().find(l=>l.id===S.lugar)||PRESETS[0];
+function interp(A,B,f){const out=[];for(const a of A){let best=null;for(const b of B){if(b.k!==a.k)continue;const d=b.t-a.t;if(d<-1.5*H||d>3.5*H)continue;if(!best||Math.abs(d-H)<Math.abs(best.t-a.t-H))best=b}if(!best)continue;const src=a.src===best.src?a.src:(a.src==='pronóstico'||best.src==='pronóstico')?'pronóstico':(a.src==='modelo'||best.src==='modelo')?'modelo':a.src;out.push({t:a.t+f*(best.t-a.t),h:a.h+f*(best.h-a.h),k:a.k,src})}return out}
+function events(t0,t1){const L=lugar();const pad=9*H;
+ if(L.interp!=null){const a=withForecast('BSAS',astro('BSAS',t0-pad-24*H,t1+pad+24*H),FC()),b=withForecast('SANF',astro('SANF',t0-pad-24*H,t1+pad+24*H),FC());return interp(a,b,L.interp).map(e=>Object.assign(e,{h:e.h+(+S.off||0)})).sort((x,y)=>x.t-y.t)}let ev=astro(L.base,t0-pad-24*H,t1+pad+24*H);ev=withForecast(L.base,ev,FC());
+ return ev.map(e=>({t:e.t+(e.k==='P'?L.dtP:L.dtB)*MIN,h:e.h+(e.k==='P'?L.dhP:L.dhB)+(+S.off||0),k:e.k,src:e.src})).sort((a,b)=>a.t-b.t)}
+function at(E,t){if(!E.length||t<E[0].t||t>E[E.length-1].t)return null;let lo=0,hi=E.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;E[mid].t<=t?lo=mid:hi=mid}const a=E[lo],b=E[hi];if(b.t===a.t)return a.h;const f=(t-a.t)/(b.t-a.t);return a.h+(b.h-a.h)*(1-Math.cos(Math.PI*f))/2}
+function srcAt(E,t){let s=null;for(const e of E){if(e.t>t)return (s==='pronóstico'||e.src==='pronóstico')?'pronóstico':(s||e.src);s=e.src}return s}
+
+/* ---------- navegabilidad ---------- */
+const MARGIN=0.10;
+function need(){const c=num(S.calado),d=num(S.dets[S.lugar]);if(c==null||d==null)return null;return c-d}
+const cls=(h,n)=>h-n>=MARGIN?'ok':h-n>=0?'warn':'bad';
+function segments(E,t0,t1,n){const out=[];const st=5*MIN;let cur=null;for(let t=t0;t<=t1;t+=st){const h=at(E,t);if(h==null)continue;const c=cls(h,n);if(!cur||cur.c!==c){if(cur)cur.b=t;cur={a:t,b:t,c};out.push(cur)}cur.b=t}return out}
+
+/* ---------- UI ---------- */
+function fillSelects(){const o=LUG().map(l=>`<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');$('lugar').innerHTML=o;$('lugar').value=S.lugar;}
+function lugInfo(){const L=lugar();const parts=[];if(L.interp!=null)parts.push(`Determinante en ${L.pos}. Marea interpolada entre Buenos Aires y San Fernando.`);else if(L.base!==L.id)parts.push(`Referencia: ${PORTS[L.base]}. Pleamar ${L.dtP>=0?'+':'−'}${Math.abs(L.dtP)} min, bajamar ${L.dtB>=0?'+':'−'}${Math.abs(L.dtB)} min`+(L.dhP||L.dhB?`, altura ${cm(L.dhP)} / ${cm(L.dhB)}`:'')+'.');else parts.push('Puerto con tabla propia del SHN.');$('lugInfo').textContent=parts.join(' ');
+ const d=S.dets[S.lugar];$('det').value=d==null?'':d}
+function dur(ms){const m=Math.round(ms/MIN),h=Math.floor(m/60);return h?`en ${h} h ${String(m%60).padStart(2,'0')} min`:`en ${m} min`}
+const SRC={pronóstico:'pronóstico SHN',perspectiva:'perspectiva SHN',tabla:'tabla SHN',modelo:'estimación'};
+
+function head(E){const now=Date.now(),h=at(E,now);
+ if(h==null){$('hNow').textContent='–';return}
+ $('hNow').innerHTML=m2(h)+'<small>m</small>';const nx=E.find(e=>e.t>now);$('trend').textContent=nx?(nx.k==='P'?'↑ subiendo':'↓ bajando'):'';$('srcNow').textContent=SRC[srcAt(E,now)]||'';
+ const sameDay=t=>dayKey(t)===dayKey(now);
+ for(const k of ['P','B']){const e=E.find(e=>e.t>now&&e.k===k);$('n'+k).textContent=e?hm(e.t)+' · '+m2(e.h):'–';$('n'+k+'h').textContent=e?dur(e.t-now)+(sameDay(e.t)?'':' ('+fT(e.t,{weekday:'short'})+')'):''}
+ const n=need(),st=$('status');if(n==null){st.style.display='none';return}
+ const c=cls(h,n),depth=h+num(S.dets[S.lugar]),marg=h-n;st.className='status '+c;st.style.display='block';
+ const seg=segments(E,now,now+48*H,n);const next=seg.find(s=>s.c!==c);
+ const until=next?` hasta las ${hm(next.a)}${sameDay(next.a)?'':' ('+fT(next.a,{weekday:'short'})+')'}`:' por las próximas 48 h';
+ const okNext=c==='bad'?seg.find(s=>s.c!=='bad'):null;
+ st.innerHTML=`<b>${c==='ok'?'Se puede pasar':c==='warn'?'Se pasa con poco margen':'No hay agua suficiente'}</b>Profundidad en la determinante ${m2(depth)} m · margen ${cm(marg)}${esc(c==='bad'?(okNext?` · vuelve a haber agua a las ${hm(okNext.a)}${sameDay(okNext.a)?'':' ('+fT(okNext.a,{weekday:'short'})+')'}`:' en las próximas 48 h no alcanza'):until)}`}
+
+const clean=s=>s.toLowerCase().replace(/\s+/g,' ').replace(/[.\-\s]+$/,'')+'.';
+function fcBox(){const fc=FC(),box=$('fcBox');const now=Date.now();
+ if(!fc){box.className='card fc';$('fcT').textContent='Sin pronóstico del SHN';$('fcP').textContent='Por ahora se usan las tablas de marea del SHN.';return}
+ const L=lugar(),zk=ZONE[L.base];const live=now<=fc.hasta+6*H;box.className='card fc '+(live?'live':'old');
+ $('fcT').textContent=`Pronóstico SHN · ${fT(fc.desde,{day:'numeric',month:'short'})} ${hm(fc.desde)} a ${hm(fc.hasta)}`+(live?'':' (vencido)');
+ const parts=[];if(fc.corrTxt[zk])parts.push('Hoy: '+clean(fc.corrTxt[zk]));if(fc.perspTxt[zk])parts.push('Mañana: '+clean(fc.perspTxt[zk]));
+ if(!(fc.ports[L.base]||[]).length&&L.interp==null)parts.push('Sin valores corregidos para '+PORTS[L.base]+'; se aplica la corrección general de la zona.');
+ $('fcP').textContent=parts.join(' ')}
+
+const svg=$('chart');let geo=null;
+function draw(E){const W=svg.clientWidth||340,Hh=svg.clientHeight||300,now=Date.now();
+ const t0=now-(S.hrs>24?3:2)*H,t1=now+S.hrs*H;const pad={l:34,r:8,t:22,b:34},iw=W-pad.l-pad.r,ih=Hh-pad.t-pad.b;
+ const n=Math.min(700,Math.max(140,iw)),pts=[];for(let i=0;i<=n;i++){const t=t0+(t1-t0)*i/n,h=at(E,t);if(h!=null)pts.push([t,h])}
+ svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);if(pts.length<2){svg.innerHTML='';geo=null;return}
+ const nd=need(),off=nd!=null?num(S.dets[S.lugar]):0,cal=nd!=null?num(S.calado):null;for(const p of pts)p[1]+=off;
+ $('chT').textContent=nd!=null?`Profundidad prevista en la determinante de ${lugar().name}`:`Altura del río en ${lugar().name}`;$('chS').textContent=nd!=null?`Metros de agua sobre la determinante (${m2(off)} m + altura del río). Rojo: calado ${m2(cal)} m; amarillo: calado + 10 cm.`:'Metros sobre el cero de las cartas. Cargá calado y determinante para ver la profundidad.';
+ const hs=pts.map(p=>p[1]).concat(nd!=null?[cal,cal+MARGIN]:[]);
+ let lo=Math.floor((Math.min(...hs)-.1)*10)/10,hi=Math.ceil((Math.max(...hs)+.1)*10)/10;
+ const X=t=>pad.l+(t-t0)/(t1-t0)*iw,Y=h=>pad.t+(hi-h)/(hi-lo)*ih;geo={X,Y,t0,t1,pad,iw,E,off};let s='';
+ if(nd!=null)for(const g of segments(E,t0,t1,nd)){const x=X(g.a),w=Math.max(1,X(g.b)-x);s+=`<rect x="${x}" y="${pad.t}" width="${w}" height="${ih}" fill="var(--${g.c}Bg)"/><rect x="${x}" y="${Hh-pad.b+4}" width="${w}" height="7" fill="var(--${g.c})"/>`}
+ const step=(hi-lo)>1.6?.5:.25;for(let v=Math.ceil(lo/step)*step;v<=hi+1e-9;v+=step)s+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pad.l-5}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v.toFixed(2).replace(/0$/,'').replace('.',',')}</text>`;
+ const dStep=S.hrs<=24?6:S.hrs<=72?12:24;const d=new Date(t0);d.setUTCMinutes(0,0,0);
+ for(let t=d.getTime();t<=t1;t+=H){const hh=+fT(t,{hour:'numeric',hour12:false})%24;if(hh%dStep)continue;const x=X(t);if(x<pad.l||x>W-pad.r)continue;const mid=hh===0;
+  s+=`<line x1="${x}" x2="${x}" y1="${pad.t}" y2="${Hh-pad.b}" stroke="var(--line)" ${mid?'':'stroke-dasharray="2 4"'}/>`;
+  const lab=S.hrs>72?(W<520?fT(t,{day:'numeric'}):fT(t,{weekday:'short',day:'numeric'})):(mid&&S.hrs>24)?fT(t,{weekday:'short',day:'numeric'}):(mid?fT(t,{weekday:'short'}):hh+' h');
+  if(S.hrs<=72||mid)s+=`<text x="${x}" y="${Hh-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${lab}</text>`}
+ const fc=FC();if(fc&&fc.hasta>t0&&fc.desde<t1){const a=X(Math.max(fc.desde,t0)),b=X(Math.min(fc.hasta+3*H,t1));s+=`<line x1="${a}" x2="${b}" y1="${pad.t-8}" y2="${pad.t-8}" stroke="var(--water)" stroke-width="3" stroke-linecap="round"/><text x="${a+2}" y="${pad.t-12}" font-size="11" fill="var(--water)">pronóstico SHN</text>`}
+ const path=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('');
+ s+=`<path d="${path}L${X(pts[pts.length-1][0])},${Hh-pad.b}L${X(pts[0][0])},${Hh-pad.b}Z" fill="var(--waterFill)"/><path d="${path}" fill="none" stroke="var(--water)" stroke-width="2.5"/>`;
+ if(nd!=null)s+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(cal)}" y2="${Y(cal)}" stroke="var(--bad)" stroke-width="1.5"/><line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(cal+MARGIN)}" y2="${Y(cal+MARGIN)}" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W-pad.r-4}" y="${Y(cal)+14}" text-anchor="end" font-size="11" fill="var(--bad)" paint-order="stroke" stroke="var(--card)" stroke-width="3">calado ${m2(cal)} m</text>`;
+ if(S.hrs<=72)for(const e of E){if(e.t<t0||e.t>t1)continue;const x=X(e.t),y=Y(e.h+off),up=e.k==='P';s+=`<circle cx="${x}" cy="${y}" r="3.5" fill="${up?'var(--water)':'var(--acc)'}"/><text x="${x}" y="${up?y-8:y+16}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${hm(e.t)}</text>`}
+ const xn=X(now),hn=at(E,now);if(hn!=null)s+=`<line x1="${xn}" x2="${xn}" y1="${pad.t-2}" y2="${Hh-pad.b}" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${xn}" cy="${Y(hn+off)}" r="5" fill="var(--ink)"/>`;
+ s+=`<g id="cur" style="display:none"><line id="cl" y1="${pad.t}" y2="${Hh-pad.b}" stroke="var(--mute)"/><circle id="cc" r="5" fill="var(--water)" stroke="var(--card)" stroke-width="2"/></g>`;
+ svg.innerHTML=s;
+ $('leg').innerHTML=nd!=null?'<span><i style="background:var(--ok)"></i>se puede pasar (margen ≥ 10 cm)</span><span><i style="background:var(--warn)"></i>margen menor a 10 cm</span><span><i style="background:var(--bad)"></i>sin agua suficiente</span>':'<span>Cargá el calado y la determinante para ver cuándo se puede pasar.</span>'}
+function readAt(cx){if(!geo)return;const r=svg.getBoundingClientRect(),x=Math.max(geo.pad.l,Math.min(geo.pad.l+geo.iw,cx-r.left));const t=geo.t0+(x-geo.pad.l)/geo.iw*(geo.t1-geo.t0),h=at(geo.E,t);if(h==null)return;
+ const g=svg.querySelector('#cur');g.style.display='';const l=svg.querySelector('#cl');l.setAttribute('x1',x);l.setAttribute('x2',x);const c=svg.querySelector('#cc');c.setAttribute('cx',x);c.setAttribute('cy',geo.Y(h+geo.off));
+ const nd=need();$('read').innerHTML=`${fT(t,{weekday:'long',day:'numeric'})} ${hm(t)} · `+(nd!=null?`profundidad <b>${m2(h+geo.off)} m</b> · margen <b>${cm(h-nd)}</b>`:`<b>${m2(h)} m</b>`)+` · ${SRC[srcAt(geo.E,t)]||''}`}
+svg.addEventListener('pointerdown',e=>{readAt(e.clientX);try{svg.setPointerCapture(e.pointerId)}catch(_){}});
+svg.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='mouse')readAt(e.clientX)});
+
+function wins(E){const nd=need(),sec=$('winSec');if(nd==null){sec.hidden=true;return}sec.hidden=false;const now=Date.now();
+ $('winSub').textContent=`Con calado ${m2(num(S.calado))} m y determinante ${m2(num(S.dets[S.lugar]))} m en ${lugar().name}, el río tiene que estar en ${m2(nd)} m o más.`;
+ const seg=segments(E,now,now+8*86400e3,nd);
+ const mid=t=>{const [d,m,y]=dayKey(t).split('/').map(Number);return Date.UTC(y,m-1,d,3)};
+ let html='';for(let i=0;i<7;i++){const d0=i===0?now:mid(now)+i*86400e3,d1=mid(now)+(i+1)*86400e3;
+  const parts=seg.filter(s=>s.b>d0&&s.a<d1).map(s=>({a:Math.max(s.a,d0),b:Math.min(s.b,d1),c:s.c}));
+  const good=parts.filter(s=>s.c!=='bad');const full=parts.length&&parts.every(s=>s.c==='ok');
+  const lab=s=>`${s.a===d0&&i>0?'00:00':hm(s.a)} a ${s.b>=d1-5*MIN?'24:00':hm(s.b)}`;
+  const body=full?`<span class="win ok">${i===0?'Desde ahora, todo el día':'Todo el día'}</span>`:good.length?good.map(s=>`<span class="win ${s.c}">${lab(s)}</span>`).join(''):'<span class="win bad">Sin agua suficiente</span>';
+  html+=`<div class="day"><div class="d">${i===0?'Hoy':fT(d0,{weekday:'long'})}<small>${fT(d0,{day:'numeric',month:'short'})}</small></div><div class="evs">${body}</div></div>`}
+ $('wins').innerHTML=html}
+function days(E){const now=Date.now(),g=new Map();for(const e of E){if(e.t<now-6*H||e.t>now+7.5*86400e3)continue;const k=dayKey(e.t);if(!g.has(k))g.set(k,[]);g.get(k).push(e)}
+ const today=dayKey(now);const tag={pronóstico:'pron.',perspectiva:'persp.',modelo:'estim.'};const nd=need();
+ $('days').innerHTML=[...g].map(([k,a])=>`<div class="day"><div class="d">${k===today?'Hoy':fT(a[0].t,{weekday:'long'})}<small>${fT(a[0].t,{day:'numeric',month:'short'})}</small></div><div class="evs">${a.map(e=>`<span class="ev ${e.k}${nd!=null?' '+cls(e.h,nd):''}" style="${e.t<now?'opacity:.45':''}">${e.k==='P'?'Pleamar':'Bajamar'} ${hm(e.t)} · <b>${m2(e.h)}</b>${tag[e.src]?`<em>${tag[e.src]}</em>`:''}</span>`).join('')}</div></div>`).join('')}
+
+let E=[];
+function all(){const now=Date.now();E=events(now-12*H,now+8*86400e3);head(E);fcBox();draw(E);wins(E);days(E)}
+
+fillSelects();lugInfo();$('calado').value=S.calado??'';$('off').value=S.off;
+for(const b of $('seg').children){b.setAttribute('aria-pressed',+b.dataset.h===S.hrs);b.addEventListener('click',()=>{S.hrs=+b.dataset.h;store.set('hrs',S.hrs);for(const c of $('seg').children)c.setAttribute('aria-pressed',c===b);draw(E)})}
+const setLugar=v=>{S.lugar=v;store.set('lugar',v);$('lugar').value=v;lugInfo();all()};
+$('lugar').addEventListener('change',e=>setLugar(e.target.value));
+$('calado').addEventListener('input',e=>{S.calado=num(e.target.value);store.set('calado',S.calado);all()});
+$('det').addEventListener('input',e=>{const v=num(e.target.value);if(v==null)delete S.dets[S.lugar];else S.dets[S.lugar]=v;store.set('dets',S.dets);all()});
+$('off').addEventListener('input',e=>{S.off=num(e.target.value)||0;store.set('off',S.off);all()});
+const ro=new ResizeObserver(()=>draw(E));ro.observe(svg);
+all();setInterval(all,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)all()});
+
+/* pronóstico publicado junto a la página */
+async function loadFC(){try{const r=await fetch('forecast.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();const j=typeof d.json==='string'?JSON.parse(d.json):d.json;const fc=fromApi(j);if(fc){fc.fetchedAt=d.fetchedAt;FC_DB=fc;all()}}catch(e){}}
+loadFC();setInterval(loadFC,15*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadFC()});
+}
+</script>
+</body>
+</html>
