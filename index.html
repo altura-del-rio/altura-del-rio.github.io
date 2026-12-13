@@ -307,7 +307,7 @@ function wins(E){const nd=need(),sec=$('winSec');if(nd==null){sec.hidden=true;re
   const parts=seg.filter(s=>s.b>d0&&s.a<d1).map(s=>({a:Math.max(s.a,d0),b:Math.min(s.b,d1),c:s.c}));
   const good=parts.filter(s=>s.c!=='bad');const full=parts.length&&parts.every(s=>s.c==='ok');
   const lab=s=>`${s.a===d0&&i>0?'00:00':hm(s.a)} a ${s.b>=d1-5*MIN?'24:00':hm(s.b)}`;
-  const body=full?`<span class="win ok">${i===0?'Desde ahora, todo el día':'Todo el día'}</span>`:good.length?good.map(s=>`<span class="win ${s.c}">${lab(s)}</span>`).join(''):'<span class="win bad">Sin agua suficiente</span>';
+  const allBad=parts.length&&parts.every(s=>s.c==='bad');const body=full?`<span class="win ok">${i===0?'Desde ahora, todo el día':'Todo el día'}</span>`:allBad?`<span class="win bad">Sin agua suficiente ${i===0?'desde ahora':'todo el día'}</span>`:parts.map(s=>`<span class="win ${s.c}">${lab(s)}${s.c==='bad'?' · sin agua':''}</span>`).join('');
   html+=`<div class="day"><div class="d">${i===0?'Hoy':fT(d0,{weekday:'long'})}<small>${fT(d0,{day:'numeric',month:'short'})}</small></div><div class="evs">${body}</div></div>`}
  $('wins').innerHTML=html}
 function days(E){const now=Date.now(),g=new Map();for(const e of E){if(e.t<now-6*H||e.t>now+7.5*86400e3)continue;const k=dayKey(e.t);if(!g.has(k))g.set(k,[]);g.get(k).push(e)}
