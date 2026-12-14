@@ -57,6 +57,27 @@ header .in{max-width:760px;margin:0 auto}
 <div class="next"><div><span>Próxima pleamar (m)</span><b id="nP">–</b><span id="nPh"></span></div><div><span>Próxima bajamar (m)</span><b id="nB">–</b><span id="nBh"></span></div></div>
 </div></header>
 
+<style>
+#disc{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+#disc[hidden]{display:none}
+#disc .box{background:var(--card);color:var(--ink);max-width:520px;width:100%;border-radius:14px;padding:20px;max-height:90vh;overflow:auto;border-top:6px solid var(--warn)}
+#disc h2{margin:0 0 8px;font-size:26px}
+#disc p,#disc li{font-size:15px;line-height:1.45}
+#disc ul{padding-left:20px;margin:8px 0}
+#disc button{width:100%;margin-top:12px}
+</style>
+<div id="disc" role="dialog" aria-modal="true" aria-labelledby="discT" hidden><div class="box">
+<h2 id="discT">Aviso importante</h2>
+<p><b>Nada reemplaza la verificación y el conocimiento del patrón o capitán.</b> Esta herramienta es una ayuda para planificar. No es un producto oficial del Servicio de Hidrografía Naval (SHN) y no reemplaza las cartas náuticas, los avisos a los navegantes, el pronóstico oficial ni la observación directa.</p>
+<ul>
+<li>Las alturas del río y las profundidades son <b>estimaciones</b>: pueden diferir de las reales por el viento, la presión, el caudal de los ríos, cambios en el fondo o errores de cálculo.</li>
+<li>El pronóstico puede no estar actualizado. Fijate siempre el aviso de estado arriba de la página.</li>
+<li>En los puertos sin tabla oficial (Núñez, Olivos, Canal Costanero, San Isidro) la marea se calcula por interpolación; el método se explica en la sección «Cómo se calcula».</li>
+<li>La determinante y el calado los cargás vos: verificá que sean correctos y actuales.</li>
+</ul>
+<p>El patrón o capitán es el único responsable de la navegación segura de su embarcación y debe confirmar las condiciones reales con su criterio, su conocimiento local y sus instrumentos, como la ecosonda.</p>
+<button class="btn" id="discOk">Entiendo y acepto</button>
+</div></div>
 <main>
 <style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px}
@@ -73,7 +94,7 @@ header .in{max-width:760px;margin:0 auto}
 .leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:6px}
 .leg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
 </style>
-<p class="card" style="font-size:14px;margin-top:16px;border-color:var(--warn)"><b>Ayuda para planificar, no para navegar.</b> Esta página usa los datos públicos del Servicio de Hidrografía Naval, pero no es un producto oficial. Antes de pasar un canal con poco margen, verificá con la información oficial y las condiciones del momento.</p>
+<p class="card" style="font-size:14px;margin-top:16px;border-color:var(--warn)"><b>Ayuda para planificar, no para navegar.</b> Nada reemplaza la verificación y el conocimiento del patrón o capitán. Las alturas y profundidades son estimaciones y pueden diferir de las reales. <a href="#" id="discOpen">Ver aviso completo</a></p>
 <style>
 #alert{display:flex;gap:10px;align-items:flex-start;font-size:15px;border-width:2px}
 #alert.ok{border-color:var(--ok);background:var(--okBg)}#alert.ok .ic{color:var(--ok)}#alert.bad{border-color:var(--bad);background:var(--badBg)}#alert.warn{border-color:var(--warn);background:var(--warnBg)}
@@ -132,6 +153,20 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0 4px}
 </style>
 
 
+<details class="card" id="metodo">
+<summary>Cómo se calcula</summary>
+<div style="font-size:15px">
+<p><b>1. Fuente.</b> Para Buenos Aires (Muelle de Pescadores) y San Fernando se usan las pleamares y bajamares de las Tablas de Marea del SHN. Donde hay pronóstico del SHN vigente, sus valores corregidos por viento reemplazan a los de la tabla; el día siguiente se aplica la «perspectiva» del SHN como una corrección que varía a lo largo del día.</p>
+<p><b>2. Puertos intermedios.</b> Núñez, Olivos, Canal Costanero y San Isidro no tienen tabla oficial. Se ubica cada determinante sobre la línea que une el mareógrafo de Buenos Aires (aprox. S 34° 33,9′ W 58° 24,0′) con el de San Fernando (aprox. S 34° 26,0′ W 58° 32,0′) y se calcula qué fracción <i>f</i> del camino hacia San Fernando le corresponde. Para cada pleamar y bajamar:</p>
+<p style="font-family:ui-monospace,monospace;font-size:14px;background:var(--bg);padding:10px;border-radius:8px">hora = hora BA + f × (hora SF − hora BA)<br>altura = altura BA + f × (altura SF − altura BA)</p>
+<div class="scroll"><table style="border-collapse:collapse;font-size:14px;width:100%"><thead><tr><th style="text-align:left;padding:4px">Lugar</th><th style="text-align:left;padding:4px">Determinante</th><th style="text-align:right;padding:4px">f</th></tr></thead><tbody id="mTab"></tbody></table></div>
+<p id="mEx"></p>
+<p><b>3. Entre pleamar y bajamar.</b> La altura en cada momento se obtiene con la interpolación coseno habitual de las tablas de marea:<br><span style="font-family:ui-monospace,monospace;font-size:14px">h(t) = h₁ + (h₂ − h₁) × (1 − cos(π × (t − t₁) / (t₂ − t₁))) / 2</span></p>
+<p><b>4. Profundidad y margen.</b> Profundidad = altura del río + determinante. Margen = profundidad − calado. Verde: margen de 10 cm o más; amarillo: entre 0 y 10 cm; rojo: sin agua suficiente.</p>
+<p><b>5. Desde 2027.</b> Hasta que el SHN publique las tablas nuevas, la marea astronómica se estima con constantes armónicas ajustadas a las tablas 2025–2026 (error típico de 5 a 15 cm).</p>
+<p style="color:var(--mute)">Es una aproximación lineal: no reemplaza una tabla oficial para esos puertos.</p>
+</div>
+</details>
 <details class="card">
 <summary>Ajuste manual</summary>
 <div class="f"><label for="off">Corrección manual (m)<small>Se suma a todo. Dejala en 0 salvo que sepas que el río está distinto a lo previsto.</small></label><input id="off" type="number" step="0.05" inputmode="decimal" value="0"></div>
@@ -327,7 +362,7 @@ function days(E){const now=Date.now(),g=new Map();for(const e of E){if(e.t<now-6
  $('days').innerHTML=[...g].map(([k,a])=>`<div class="day"><div class="d">${k===today?'Hoy':fT(a[0].t,{weekday:'long'})}<small>${fT(a[0].t,{day:'numeric',month:'short'})}</small></div><div class="evs">${a.map(e=>`<span class="ev ${e.k}${nd!=null?' '+cls(e.h,nd):''}" style="${e.t<now?'opacity:.45':''}">${e.k==='P'?'Pleamar':'Bajamar'} ${hm(e.t)} · <b>${m2(e.h)}</b>${tag[e.src]?`<em>${tag[e.src]}</em>`:''}</span>`).join('')}</div></div>`).join('')}
 
 let E=[];
-function all(){renderAlert();const now=Date.now();E=events(now-12*H,now+8*86400e3);head(E);fcBox();draw(E);wins(E);days(E)}
+function all(){renderAlert();try{methodView()}catch(e){};const now=Date.now();E=events(now-12*H,now+8*86400e3);head(E);fcBox();draw(E);wins(E);days(E)}
 
 fillSelects();lugInfo();if(S.calado!=null)$('calado').value=S.calado;$('caladoN').value=S.calado??'';$('off').value=S.off;
 for(const b of $('seg').children){b.setAttribute('aria-pressed',+b.dataset.h===S.hrs);b.addEventListener('click',()=>{S.hrs=+b.dataset.h;store.set('hrs',S.hrs);for(const c of $('seg').children)c.setAttribute('aria-pressed',c===b);draw(E)})}
@@ -355,6 +390,20 @@ function renderAlert(){const box=$('alert');if(!box)return;const now=Date.now(),
  else if(DBSTATE==='ok'&&fc&&now<=fc.hasta+3*H){c='ok';t='Pronóstico del SHN al día';p=`Válido hasta el ${fmt(fc.hasta)}`+(ST&&ST.checkedAt?`. Última actualización: ${fmt(Date.parse(ST.checkedAt))}.`:'.')}
  if(!c){box.hidden=true;return}box.hidden=false;box.className='card '+c;$('alI').textContent=c==='ok'?'✓':'!';$('alT').textContent=t;$('alP').innerHTML=p}
 setInterval(renderAlert,60000);
+
+/* aviso inicial y método */
+(()=>{const d=$('disc');let ok=null;try{ok=localStorage.getItem('altura-rio.aviso')}catch(e){}
+ const show=()=>{d.hidden=false;d.querySelector('.box').scrollTop=0;$('discOk').focus({preventScroll:true})};if(!ok||Date.now()-(+ok)>86400e3)show();
+ $('discOk').addEventListener('click',()=>{d.hidden=true;try{localStorage.setItem('altura-rio.aviso',String(Date.now()))}catch(e){}});
+ const o=$('discOpen');if(o)o.addEventListener('click',e=>{e.preventDefault();show()})})();
+function methodView(){const tb=$('mTab');if(!tb)return;
+ tb.innerHTML=PRESETS.filter(l=>l.interp!=null).map(l=>`<tr><td style="padding:4px;border-top:1px solid var(--line)">${esc(l.name)}</td><td style="padding:4px;border-top:1px solid var(--line)">${esc(l.pos)}</td><td style="padding:4px;border-top:1px solid var(--line);text-align:right;white-space:nowrap">${Math.round(l.interp*100)} %</td></tr>`).join('');
+ const L=lugar(),ex=$('mEx');if(L.interp==null){ex.textContent=`Para ${L.name} se usa directamente ${L.base===L.id?'su tabla oficial del SHN':'la corrección oficial del SHN respecto de '+PORTS[L.base]}.`;return}
+ const now=Date.now(),A=withForecast('BSAS',astro('BSAS',now-24*H,now+48*H),FC()),B=withForecast('SANF',astro('SANF',now-24*H,now+48*H),FC());
+ const a=A.find(e=>e.t>now&&e.k==='P');if(!a){ex.textContent='';return}let b=null;for(const x of B){if(x.k!=='P')continue;const d=x.t-a.t;if(d<-1.5*H||d>3.5*H)continue;if(!b||Math.abs(d-H)<Math.abs(b.t-a.t-H))b=x}if(!b){ex.textContent='';return}
+ const f=L.interp,t=a.t+f*(b.t-a.t),hh=a.h+f*(b.h-a.h);
+ ex.innerHTML=`<b>Ejemplo con la próxima pleamar en ${esc(L.name)}</b> (f = ${f.toFixed(3).replace('.',',')}): Buenos Aires ${hm(a.t)} · ${m2(a.h)} m; San Fernando ${hm(b.t)} · ${m2(b.h)} m → ${hm(t)} · ${m2(hh)} m.`}
+setInterval(methodView,60000);
 
 }
 </script>
