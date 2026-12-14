@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-14T13:30:58.844Z",
+  "page": 200,
+  "api": null,
+  "ok": false,
+  "changed": false,
+  "error": "page.evaluate: TypeError: Failed to fetch\n    at eval (eval at evaluate (:234:30), <anonymous>:2:21)\n    at UtilityScript.evaluate (<anonymous>:236:17)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+}
