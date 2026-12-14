@@ -1,5 +1,5 @@
 """Copia al sitio el último pronóstico que la tarea programada dejó en la carpeta pública de Google Drive."""
-# Se ejecuta cada 30 minutos desde .github/workflows/relay.yml
+# Se ejecuta cada 15 minutos desde .github/workflows/relay.yml
 import json, re, sys, urllib.request
 
 FOLDER = "1MwJjmFw4buJMQqXQ--noE-7xZXDBsoMX"
