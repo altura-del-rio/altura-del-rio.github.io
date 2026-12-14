@@ -52,7 +52,7 @@ header .in{max-width:760px;margin:0 auto}
 <div class="place"><select id="lugar" aria-label="Lugar de la determinante"></select></div>
 <div class="inp"><div class="sl"><label for="caladoN">Calado (m)</label><input class="numin" id="caladoN" type="number" min="0" max="5" step="0.01" inputmode="decimal" placeholder="sin cargar"><input id="calado" type="range" min="1" max="2.5" step="0.01" value="1.5"><div class="ends"><span>1,00 m</span><span>2,50 m</span></div></div><div class="sl"><label for="detN">Determinante (m)</label><input class="numin" id="detN" type="number" min="0" max="8" step="0.01" inputmode="decimal" placeholder="sin cargar"><input id="det" type="range" min="0" max="2" step="0.01" value="1"><div class="ends"><span>0 m</span><span>2,00 m</span></div></div></div>
 <p class="li" id="lugInfo"></p>
-<div class="hl" id="hLab">Altura del río</div><div class="now" style="margin-top:0"><div class="big num" id="hNow">–</div><div class="trend" id="trend"></div><div class="src" id="srcNow"></div></div>
+<div class="hl" id="hLab">Altura del río</div><div class="now" style="margin-top:0"><div class="big num" id="hNow">–</div><div class="trend" id="trend"></div><div class="src" id="srcNow"></div></div><p class="li" id="ncNote" style="margin:-8px 0 12px"></p>
 <div class="status" id="status"></div>
 <div class="next"><div><span>Próxima pleamar (m)</span><b id="nP">–</b><span id="nPh"></span></div><div><span>Próxima bajamar (m)</span><b id="nB">–</b><span id="nBh"></span></div></div>
 </div></header>
@@ -171,6 +171,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0 4px}
 <p><b>3. Entre pleamar y bajamar.</b> La altura en cada momento se obtiene con la interpolación coseno habitual de las tablas de marea:<br><span style="font-family:ui-monospace,monospace;font-size:14px">h(t) = h₁ + (h₂ − h₁) × (1 − cos(π × (t − t₁) / (t₂ − t₁))) / 2</span></p>
 <p><b>4. Profundidad y margen.</b> Profundidad = altura del río + determinante. Margen = profundidad − calado. Verde: margen de 10 cm o más; amarillo: entre 0 y 10 cm; rojo: sin agua suficiente.</p>
 <p><b>5. Desde 2027.</b> Hasta que el SHN publique las tablas nuevas, la marea astronómica se estima con constantes armónicas ajustadas a las tablas 2025–2026 (error típico de 5 a 15 cm).</p>
+<p><b>6. Corrección con alturas medidas.</b> Cada pocos minutos se leen las alturas que mide el SHN en Palermo y San Fernando. En cada mareógrafo se calcula la diferencia entre lo medido y el pronóstico para ese mismo momento, y esa diferencia se interpola con el mismo <i>f</i> del punto 2. Se suma completa al valor actual de la determinante y se va reduciendo hasta desaparecer 3 horas antes y después; de ahí en adelante queda solo el pronóstico. No se usa si la medición tiene más de 45 minutos o si se aparta más de 60 cm del pronóstico (posible falla del sensor). Se aplica en Buenos Aires, San Fernando y los puertos intermedios.</p>
 <p style="color:var(--mute)">Es una aproximación lineal: no reemplaza una tabla oficial para esos puertos.</p>
 </div>
 </details>
@@ -284,8 +285,20 @@ function interp(A,B,f){const out=[];for(const a of A){let best=null;for(const b 
 function events(t0,t1){const L=lugar();const pad=9*H;
  if(L.interp!=null){const a=withForecast('BSAS',astro('BSAS',t0-pad-24*H,t1+pad+24*H),FC()),b=withForecast('SANF',astro('SANF',t0-pad-24*H,t1+pad+24*H),FC());return interp(a,b,L.interp).map(e=>Object.assign(e,{h:e.h+(+S.off||0)})).sort((x,y)=>x.t-y.t)}let ev=astro(L.base,t0-pad-24*H,t1+pad+24*H);ev=withForecast(L.base,ev,FC());
  return ev.map(e=>({t:e.t+(e.k==='P'?L.dtP:L.dtB)*MIN,h:e.h+(e.k==='P'?L.dhP:L.dhB)+(+S.off||0),k:e.k,src:e.src})).sort((a,b)=>a.t-b.t)}
-function at(E,t){if(!E.length||t<E[0].t||t>E[E.length-1].t)return null;let lo=0,hi=E.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;E[mid].t<=t?lo=mid:hi=mid}const a=E[lo],b=E[hi];if(b.t===a.t)return a.h;const f=(t-a.t)/(b.t-a.t);return a.h+(b.h-a.h)*(1-Math.cos(Math.PI*f))/2}
-function srcAt(E,t){let s=null;for(const e of E){if(e.t>t)return (s==='pronóstico'||e.src==='pronóstico')?'pronóstico':(s||e.src);s=e.src}return s}
+function at0(E,t){if(!E.length||t<E[0].t||t>E[E.length-1].t)return null;let lo=0,hi=E.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;E[mid].t<=t?lo=mid:hi=mid}const a=E[lo],b=E[hi];if(b.t===a.t)return a.h;const f=(t-a.t)/(b.t-a.t);return a.h+(b.h-a.h)*(1-Math.cos(Math.PI*f))/2}
+function at(E,t){const h=at0(E,t);return h==null?null:h+(E.corr?E.corr(t):0)}
+const eh=(E,e)=>e.h+(E.corr?E.corr(e.t):0);
+/* corrección con alturas medidas: diferencia medido − pronóstico en cada mareógrafo */
+const NC_AGE=45*MIN,NC_MAX=0.6,NC_FADE=3*H;let NC=null,NCWHY='';
+function obsTime(x){const t=Date.parse(x.t+(/[zZ]|[+-]\d\d:\d\d$/.test(x.t)?'':'-03:00'));const c=ST&&ST.checkedAt?Date.parse(ST.checkedAt):Infinity;return Math.min(t,c)}
+function fcAt(p,t){return at0(withForecast(p,astro(p,t-36*H,t+36*H),FC()),t)}
+function nowcast(){NCWHY='';const L=lugar();let w;if(L.interp!=null)w={BSAS:1-L.interp,SANF:L.interp};else if(L.id==='BSAS')w={BSAS:1};else if(L.id==='SANF')w={SANF:1};else{NCWHY='lejos';return null}
+ const o=ST&&ST.obs;if(!o){NCWHY='sin datos';return null}const now=Date.now(),K={BSAS:'BSAS',SANF:'SFER'},st={};let why='sin datos';
+ for(const p in w){const x=o[K[p]];if(!x||x.h==null||!isFinite(x.h))continue;const t=obsTime(x);if(!isFinite(t))continue;if(now-t>NC_AGE){why='viejo';continue}
+  const f=fcAt(p,t);if(f==null)continue;const r=x.h-f;if(Math.abs(r)>NC_MAX){why='raro';continue}st[p]={t,h:x.h,f,r}}
+ const ks=Object.keys(st);if(!ks.length){NCWHY=why;return null}let r=0,sw=0;for(const p of ks){r+=w[p]*st[p].r;sw+=w[p]}
+ return {r:r/sw,t:Math.min(...ks.map(p=>st[p].t)),st}}
+function srcAt(E,t){if(NC&&E.corr&&Math.abs(t-Date.now())<NC_FADE/2)return 'medido';let s=null;for(const e of E){if(e.t>t)return (s==='pronóstico'||e.src==='pronóstico')?'pronóstico':(s||e.src);s=e.src}return s}
 
 /* ---------- navegabilidad ---------- */
 const MARGIN=0.10;
@@ -298,13 +311,16 @@ function fillSelects(){const o=LUG().map(l=>`<option value="${esc(l.id)}">${esc(
 function lugInfo(){const L=lugar();const parts=[];if(L.interp!=null)parts.push(`Determinante en ${L.pos}. Marea interpolada entre Buenos Aires y San Fernando.`);else if(L.base!==L.id)parts.push(`Referencia: ${PORTS[L.base]}. Pleamar ${L.dtP>=0?'+':'−'}${Math.abs(L.dtP)} min, bajamar ${L.dtB>=0?'+':'−'}${Math.abs(L.dtB)} min`+(L.dhP||L.dhB?`, altura ${cm(L.dhP)} / ${cm(L.dhB)}`:'')+'.');else parts.push('Puerto con tabla propia del SHN.');$('lugInfo').textContent=parts.join(' ');
  const d=S.dets[S.lugar];if(d!=null)$('det').value=d;$('detN').value=d??''}
 function dur(ms){const m=Math.round(ms/MIN),h=Math.floor(m/60);return h?`en ${h} h ${String(m%60).padStart(2,'0')} min`:`en ${m} min`}
-const SRC={pronóstico:'pronóstico SHN',perspectiva:'perspectiva SHN',tabla:'tabla SHN',modelo:'estimación'};
+const SRC={medido:'con alturas medidas',pronóstico:'pronóstico SHN',perspectiva:'perspectiva SHN',tabla:'tabla SHN',modelo:'estimación'};
 
 function head(E){const now=Date.now(),h=at(E,now);
  if(h==null){$('hNow').textContent='–';return}
- {const dd=need()!=null?num(S.dets[S.lugar]):null;$('hLab').textContent=dd!=null?`Profundidad estimada en la determinante (río ${m2(h)} m + determinante ${m2(dd)} m)`:'Altura del río sobre el cero · cargá calado y determinante para ver la profundidad';$('hNow').innerHTML=m2(dd!=null?h+dd:h)+'<small>m</small>'}const nx=E.find(e=>e.t>now);$('trend').textContent=nx?(nx.k==='P'?'↑ subiendo':'↓ bajando'):'';$('srcNow').textContent=SRC[srcAt(E,now)]||'';
+ {const dd=need()!=null?num(S.dets[S.lugar]):null;$('hLab').textContent=dd!=null?`Profundidad estimada en la determinante (río ${m2(h)} m + determinante ${m2(dd)} m)`:'Altura del río sobre el cero · cargá calado y determinante para ver la profundidad';$('hNow').innerHTML=m2(dd!=null?h+dd:h)+'<small>m</small>'}const nx=E.find(e=>e.t>now);$('trend').textContent=nx?(nx.k==='P'?'↑ subiendo':'↓ bajando'):'';$('srcNow').textContent=NC?`con alturas medidas (${hm(NC.t)})`:(SRC[srcAt(E,now)]||'');
+ {const dd=need()!=null?num(S.dets[S.lugar]):0,h0=at0(E,now),nn=$('ncNote');const N={BSAS:'Palermo',SANF:'San Fernando'};
+  if(NC){nn.textContent=`Corregido con lo medido a las ${hm(NC.t)}: `+Object.keys(NC.st).map(p=>`${N[p]} ${cm(NC.st[p].r)}`).join(', ')+` respecto del pronóstico (${cm(NC.r)} acá). Sin corregir: ${m2(h0+dd)} m.`}
+  else nn.textContent=NCWHY==='lejos'?'':NCWHY==='viejo'?'Las alturas medidas tienen más de 45 minutos: se muestra solo el pronóstico del SHN.':NCWHY==='raro'?'Las alturas medidas se apartan demasiado del pronóstico (posible falla del sensor): se muestra solo el pronóstico del SHN.':'Sin alturas medidas recientes: se muestra solo el pronóstico del SHN.'}
  const sameDay=t=>dayKey(t)===dayKey(now);
- for(const k of ['P','B']){const e=E.find(e=>e.t>now&&e.k===k);$('n'+k).textContent=e?hm(e.t)+' · '+m2(e.h):'–';$('n'+k+'h').textContent=e?dur(e.t-now)+(sameDay(e.t)?'':' ('+fT(e.t,{weekday:'short'})+')'):''}
+ for(const k of ['P','B']){const e=E.find(e=>e.t>now&&e.k===k);$('n'+k).textContent=e?hm(e.t)+' · '+m2(eh(E,e)):'–';$('n'+k+'h').textContent=e?dur(e.t-now)+(sameDay(e.t)?'':' ('+fT(e.t,{weekday:'short'})+')'):''}
  const n=need(),st=$('status');if(n==null){st.style.display='none';return}
  const c=cls(h,n),depth=h+num(S.dets[S.lugar]),marg=h-n;st.className='status '+c;st.style.display='block';
  const seg=segments(E,now,now+48*H,n);const next=seg.find(s=>s.c!==c);
@@ -342,7 +358,7 @@ function draw(E){const W=svg.clientWidth||340,Hh=svg.clientHeight||300,now=Date.
  const path=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join('');
  s+=`<path d="${path}L${X(pts[pts.length-1][0])},${Hh-pad.b}L${X(pts[0][0])},${Hh-pad.b}Z" fill="var(--waterFill)"/><path d="${path}" fill="none" stroke="var(--water)" stroke-width="2.5"/>`;
  if(nd!=null)s+=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(cal)}" y2="${Y(cal)}" stroke="var(--bad)" stroke-width="1.5"/><line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(cal+MARGIN)}" y2="${Y(cal+MARGIN)}" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${W-pad.r-4}" y="${Y(cal)+14}" text-anchor="end" font-size="11" fill="var(--bad)" paint-order="stroke" stroke="var(--card)" stroke-width="3">calado ${m2(cal)} m</text>`;
- if(S.hrs<=72)for(const e of E){if(e.t<t0||e.t>t1)continue;const x=X(e.t),y=Y(e.h+off),up=e.k==='P';s+=`<circle cx="${x}" cy="${y}" r="3.5" fill="${up?'var(--water)':'var(--acc)'}"/><text x="${x}" y="${up?y-8:y+16}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${hm(e.t)}</text>`}
+ if(S.hrs<=72)for(const e of E){if(e.t<t0||e.t>t1)continue;const x=X(e.t),y=Y(eh(E,e)+off),up=e.k==='P';s+=`<circle cx="${x}" cy="${y}" r="3.5" fill="${up?'var(--water)':'var(--acc)'}"/><text x="${x}" y="${up?y-8:y+16}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${hm(e.t)}</text>`}
  const xn=X(now),hn=at(E,now);if(hn!=null)s+=`<line x1="${xn}" x2="${xn}" y1="${pad.t-2}" y2="${Hh-pad.b}" stroke="var(--ink)" stroke-width="1.5"/><circle cx="${xn}" cy="${Y(hn+off)}" r="5" fill="var(--ink)"/>`;
  s+=`<g id="cur" style="display:none"><line id="cl" y1="${pad.t}" y2="${Hh-pad.b}" stroke="var(--mute)"/><circle id="cc" r="5" fill="var(--water)" stroke="var(--card)" stroke-width="2"/></g>`;
  svg.innerHTML=s;
@@ -366,10 +382,10 @@ function wins(E){const nd=need(),sec=$('winSec');if(nd==null){sec.hidden=true;re
  $('wins').innerHTML=html}
 function days(E){const now=Date.now(),g=new Map();for(const e of E){if(e.t<now-6*H||e.t>now+7.5*86400e3)continue;const k=dayKey(e.t);if(!g.has(k))g.set(k,[]);g.get(k).push(e)}
  const today=dayKey(now);const tag={pronóstico:'pron.',perspectiva:'persp.',modelo:'estim.'};const nd=need();
- $('days').innerHTML=[...g].map(([k,a])=>`<div class="day"><div class="d">${k===today?'Hoy':fT(a[0].t,{weekday:'long'})}<small>${fT(a[0].t,{day:'numeric',month:'short'})}</small></div><div class="evs">${a.map(e=>`<span class="ev ${e.k}${nd!=null?' '+cls(e.h,nd):''}" style="${e.t<now?'opacity:.45':''}">${e.k==='P'?'Pleamar':'Bajamar'} ${hm(e.t)} · <b>${m2(e.h)}</b>${tag[e.src]?`<em>${tag[e.src]}</em>`:''}</span>`).join('')}</div></div>`).join('')}
+ $('days').innerHTML=[...g].map(([k,a])=>`<div class="day"><div class="d">${k===today?'Hoy':fT(a[0].t,{weekday:'long'})}<small>${fT(a[0].t,{day:'numeric',month:'short'})}</small></div><div class="evs">${a.map(e=>`<span class="ev ${e.k}${nd!=null?' '+cls(eh(E,e),nd):''}" style="${e.t<now?'opacity:.45':''}">${e.k==='P'?'Pleamar':'Bajamar'} ${hm(e.t)} · <b>${m2(eh(E,e))}</b>${tag[e.src]?`<em>${tag[e.src]}</em>`:''}</span>`).join('')}</div></div>`).join('')}
 
 let E=[];
-function all(){renderAlert();try{renderObs()}catch(e){};try{methodView()}catch(e){};const now=Date.now();E=events(now-12*H,now+8*86400e3);head(E);fcBox();draw(E);wins(E);days(E)}
+function all(){renderAlert();try{renderObs()}catch(e){};try{methodView()}catch(e){};const now=Date.now();E=events(now-12*H,now+8*86400e3);NC=nowcast();if(NC){const r=NC.r;E.corr=t=>{const d=Math.abs(t-now);return d>=NC_FADE?0:r*(1+Math.cos(Math.PI*d/NC_FADE))/2}}head(E);fcBox();draw(E);wins(E);days(E)}
 
 fillSelects();lugInfo();if(S.calado!=null)$('calado').value=S.calado;$('caladoN').value=S.calado??'';$('off').value=S.off;
 for(const b of $('seg').children){b.setAttribute('aria-pressed',+b.dataset.h===S.hrs);b.addEventListener('click',()=>{S.hrs=+b.dataset.h;store.set('hrs',S.hrs);for(const c of $('seg').children)c.setAttribute('aria-pressed',c===b);draw(E)})}
@@ -415,8 +431,8 @@ setInterval(methodView,60000);
 /* alturas observadas */
 function renderObs(){const box=$('obs');if(!box)return;const o=ST&&ST.obs;if(!o||!Object.keys(o).length){box.hidden=true;return}
  const N={BSAS:'Buenos Aires (Palermo)',SFER:'San Fernando'};const now=Date.now();
- const rows=['BSAS','SFER'].filter(k=>o[k]&&o[k].h!=null).map(k=>{const x=o[k],t=Math.min(Date.parse(x.t+(/[zZ]|[+-]\d\d:\d\d$/.test(x.t)?'':'-03:00')),ST.checkedAt?Date.parse(ST.checkedAt):Infinity),dif=x.pred!=null?x.h-x.pred:null,old=now-t>3*H;
-  return `<div class="row"><div>${esc(N[k])}<br><small>medido el ${esc(fT(t,{weekday:'short',day:'numeric'}))} a las ${esc(hm(t))}${old?' · dato viejo':''}${dif!=null?` · ${esc(cm(dif))} ${dif>=0?'sobre':'bajo'} la tabla`:''}</small></div><b>${esc(m2(x.h))} m</b></div>`});
+ const rows=['BSAS','SFER'].filter(k=>o[k]&&o[k].h!=null).map(k=>{const x=o[k],t=Math.min(Date.parse(x.t+(/[zZ]|[+-]\d\d:\d\d$/.test(x.t)?'':'-03:00')),ST.checkedAt?Date.parse(ST.checkedAt):Infinity),p=k==='SFER'?'SANF':'BSAS',fv=fcAt(p,t),dif=fv!=null?x.h-fv:null,old=now-t>3*H;
+  return `<div class="row"><div>${esc(N[k])}<br><small>medido el ${esc(fT(t,{weekday:'short',day:'numeric'}))} a las ${esc(hm(t))}${old?' · dato viejo':''}${dif!=null?` · ${esc(cm(dif))} ${dif>=0?'sobre':'bajo'} el pronóstico`:''}</small></div><b>${esc(m2(x.h))} m</b></div>`});
  if(!rows.length){box.hidden=true;return}box.hidden=false;$('obsRows').innerHTML=rows.join('')}
 setInterval(renderObs,60000);
 
