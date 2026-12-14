@@ -385,7 +385,7 @@ all();setInterval(all,60000);document.addEventListener('visibilitychange',()=>{i
 
 /* pronóstico publicado junto a la página */
 async function loadFC(){try{const r=await fetch('forecast.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();ST={checkedAt:d.checkedAt||d.fetchedAt,ok:d.ok!==false,error:d.error,obs:d.obs};DBSTATE='ok';const j=d.json?(typeof d.json==='string'?JSON.parse(d.json):d.json):null;const fc=j?fromApi(j):null;if(fc){fc.fetchedAt=d.fetchedAt;FC_DB=fc}all()}catch(e){DBSTATE='sin acceso';all()}}
-loadFC();setInterval(loadFC,15*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadFC()});
+loadFC();setInterval(loadFC,3*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadFC()});
 /* aviso cuando el pronóstico no se pudo actualizar */
 var ST=null,DBSTATE='cargando';
 function renderAlert(){const box=$('alert');if(!box)return;const now=Date.now(),fc=FC();const fmt=t=>`${fT(t,{weekday:'long',day:'numeric'})} a las ${hm(t)}`;let c=null,t='',p='';

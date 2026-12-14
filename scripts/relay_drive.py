@@ -26,7 +26,13 @@ try:
     old = open("forecast.json", encoding="utf-8").read()
 except FileNotFoundError:
     old = ""
-if old.strip() != new:
+try:
+    old_ck = json.loads(old).get("checkedAt", "") if old.strip() else ""
+except ValueError:
+    old_ck = ""
+if old_ck and data.get("checkedAt", "") <= old_ck:
+    print(f"Sin cambios: lo publicado ({old_ck}) es igual o más nuevo que {name}")
+elif old.strip() != new:
     open("forecast.json", "w", encoding="utf-8").write(new)
     print(f"Actualizado desde {name}")
 else:
