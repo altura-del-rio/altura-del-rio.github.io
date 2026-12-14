@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a6a45"/><stop offset="1" stop-color="#6b4f33"/></linearGradient>
+<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9a678"/><stop offset="1" stop-color="#9c7a50"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#sky)"/>
+<!-- regla de marea -->
+<rect x="300" y="92" width="58" height="330" rx="6" fill="#fffaf0"/>
+<g fill="#6b4f33">
+<rect x="300" y="122" width="34" height="9"/><rect x="300" y="152" width="20" height="7"/><rect x="300" y="180" width="34" height="9"/><rect x="300" y="210" width="20" height="7"/><rect x="300" y="238" width="34" height="9"/><rect x="300" y="268" width="20" height="7"/>
+</g>
+<!-- velero -->
+<path d="M196 112 L196 262 L120 262 Z" fill="#fffaf0"/>
+<path d="M206 132 L206 262 L262 262 Z" fill="#f1e3c8"/>
+<path d="M112 274 L278 274 L258 302 L134 302 Z" fill="#fffaf0"/>
+<!-- agua -->
+<path d="M0 300 C 64 272, 128 272, 192 300 S 320 328, 384 300 S 480 272, 512 290 L512 512 L0 512 Z" fill="url(#w)" opacity=".95"/>
+<path d="M0 360 C 64 334, 128 334, 192 360 S 320 386, 384 360 S 480 334, 512 352 L512 512 L0 512 Z" fill="#7a5b3a" opacity=".55"/>
+<path d="M0 420 C 64 396, 128 396, 192 420 S 320 444, 384 420 S 480 396, 512 412 L512 512 L0 512 Z" fill="#5a4129" opacity=".6"/>
+</svg>
