@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/relay.yml', 'scripts/relay_drive.py']
   schedule:
-    - cron: '*/30 * * * *'
+    - cron: '*/15 * * * *'
 permissions:
   contents: write
 concurrency: relay

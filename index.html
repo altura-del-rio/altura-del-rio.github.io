@@ -102,6 +102,13 @@ header .in{max-width:760px;margin:0 auto}
 #alert .ic{flex:none;font:700 22px/1 "Barlow Condensed",sans-serif}
 </style>
 <section class="card" id="alert" role="status" hidden><span class="ic" id="alI">!</span><div><b id="alT"></b><p id="alP"></p></div></section>
+<style>
+#obs{font-size:15px}#obs h3{margin:0 0 6px;font:700 19px/1.15 "Barlow Condensed",sans-serif}
+#obs .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:6px 0;border-top:1px solid var(--line)}
+#obs .row b{font:700 22px/1 "Barlow Condensed",sans-serif;text-align:right}
+#obs small{color:var(--mute)}
+</style>
+<section class="card" id="obs" hidden><h3>Altura medida por el SHN</h3><div id="obsRows"></div><p style="margin:6px 0 0;font-size:13px;color:var(--mute)">Medición en el mareógrafo de cada puerto, no en la determinante elegida. Para el dato al minuto: <a href="https://www.hidro.gob.ar/oceanografia/AlturasMareas.asp">alturas de marea del SHN</a>.</p></section>
 <section class="card fc" id="fcBox"><span class="dot"></span><div><b id="fcT">Pronóstico SHN</b><p id="fcP">Buscando pronóstico…</p></div></section>
 
 <section class="card">
@@ -362,7 +369,7 @@ function days(E){const now=Date.now(),g=new Map();for(const e of E){if(e.t<now-6
  $('days').innerHTML=[...g].map(([k,a])=>`<div class="day"><div class="d">${k===today?'Hoy':fT(a[0].t,{weekday:'long'})}<small>${fT(a[0].t,{day:'numeric',month:'short'})}</small></div><div class="evs">${a.map(e=>`<span class="ev ${e.k}${nd!=null?' '+cls(e.h,nd):''}" style="${e.t<now?'opacity:.45':''}">${e.k==='P'?'Pleamar':'Bajamar'} ${hm(e.t)} · <b>${m2(e.h)}</b>${tag[e.src]?`<em>${tag[e.src]}</em>`:''}</span>`).join('')}</div></div>`).join('')}
 
 let E=[];
-function all(){renderAlert();try{methodView()}catch(e){};const now=Date.now();E=events(now-12*H,now+8*86400e3);head(E);fcBox();draw(E);wins(E);days(E)}
+function all(){renderAlert();try{renderObs()}catch(e){};try{methodView()}catch(e){};const now=Date.now();E=events(now-12*H,now+8*86400e3);head(E);fcBox();draw(E);wins(E);days(E)}
 
 fillSelects();lugInfo();if(S.calado!=null)$('calado').value=S.calado;$('caladoN').value=S.calado??'';$('off').value=S.off;
 for(const b of $('seg').children){b.setAttribute('aria-pressed',+b.dataset.h===S.hrs);b.addEventListener('click',()=>{S.hrs=+b.dataset.h;store.set('hrs',S.hrs);for(const c of $('seg').children)c.setAttribute('aria-pressed',c===b);draw(E)})}
@@ -377,7 +384,7 @@ const ro=new ResizeObserver(()=>draw(E));ro.observe(svg);
 all();setInterval(all,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)all()});
 
 /* pronóstico publicado junto a la página */
-async function loadFC(){try{const r=await fetch('forecast.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();ST={checkedAt:d.checkedAt||d.fetchedAt,ok:d.ok!==false,error:d.error};DBSTATE='ok';const j=d.json?(typeof d.json==='string'?JSON.parse(d.json):d.json):null;const fc=j?fromApi(j):null;if(fc){fc.fetchedAt=d.fetchedAt;FC_DB=fc}all()}catch(e){DBSTATE='sin acceso';all()}}
+async function loadFC(){try{const r=await fetch('forecast.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();ST={checkedAt:d.checkedAt||d.fetchedAt,ok:d.ok!==false,error:d.error,obs:d.obs};DBSTATE='ok';const j=d.json?(typeof d.json==='string'?JSON.parse(d.json):d.json):null;const fc=j?fromApi(j):null;if(fc){fc.fetchedAt=d.fetchedAt;FC_DB=fc}all()}catch(e){DBSTATE='sin acceso';all()}}
 loadFC();setInterval(loadFC,15*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadFC()});
 /* aviso cuando el pronóstico no se pudo actualizar */
 var ST=null,DBSTATE='cargando';
@@ -404,6 +411,14 @@ function methodView(){const tb=$('mTab');if(!tb)return;
  const f=L.interp,t=a.t+f*(b.t-a.t),hh=a.h+f*(b.h-a.h);
  ex.innerHTML=`<b>Ejemplo con la próxima pleamar en ${esc(L.name)}</b> (f = ${f.toFixed(3).replace('.',',')}): Buenos Aires ${hm(a.t)} · ${m2(a.h)} m; San Fernando ${hm(b.t)} · ${m2(b.h)} m → ${hm(t)} · ${m2(hh)} m.`}
 setInterval(methodView,60000);
+
+/* alturas observadas */
+function renderObs(){const box=$('obs');if(!box)return;const o=ST&&ST.obs;if(!o||!Object.keys(o).length){box.hidden=true;return}
+ const N={BSAS:'Buenos Aires (Palermo)',SFER:'San Fernando'};const now=Date.now();
+ const rows=['BSAS','SFER'].filter(k=>o[k]&&o[k].h!=null).map(k=>{const x=o[k],t=Date.parse(x.t+(/[zZ]|[+-]\d\d:\d\d$/.test(x.t)?'':'-03:00')),dif=x.pred!=null?x.h-x.pred:null,old=now-t>3*H;
+  return `<div class="row"><div>${esc(N[k])}<br><small>medido el ${esc(fT(t,{weekday:'short',day:'numeric'}))} a las ${esc(hm(t))}${old?' · dato viejo':''}${dif!=null?` · ${esc(cm(dif))} ${dif>=0?'sobre':'bajo'} la tabla`:''}</small></div><b>${esc(m2(x.h))} m</b></div>`});
+ if(!rows.length){box.hidden=true;return}box.hidden=false;$('obsRows').innerHTML=rows.join('')}
+setInterval(renderObs,60000);
 
 }
 </script>
