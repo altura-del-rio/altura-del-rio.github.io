@@ -415,7 +415,7 @@ setInterval(methodView,60000);
 /* alturas observadas */
 function renderObs(){const box=$('obs');if(!box)return;const o=ST&&ST.obs;if(!o||!Object.keys(o).length){box.hidden=true;return}
  const N={BSAS:'Buenos Aires (Palermo)',SFER:'San Fernando'};const now=Date.now();
- const rows=['BSAS','SFER'].filter(k=>o[k]&&o[k].h!=null).map(k=>{const x=o[k],t=Date.parse(x.t+(/[zZ]|[+-]\d\d:\d\d$/.test(x.t)?'':'-03:00')),dif=x.pred!=null?x.h-x.pred:null,old=now-t>3*H;
+ const rows=['BSAS','SFER'].filter(k=>o[k]&&o[k].h!=null).map(k=>{const x=o[k],t=Math.min(Date.parse(x.t+(/[zZ]|[+-]\d\d:\d\d$/.test(x.t)?'':'-03:00')),ST.checkedAt?Date.parse(ST.checkedAt):Infinity),dif=x.pred!=null?x.h-x.pred:null,old=now-t>3*H;
   return `<div class="row"><div>${esc(N[k])}<br><small>medido el ${esc(fT(t,{weekday:'short',day:'numeric'}))} a las ${esc(hm(t))}${old?' · dato viejo':''}${dif!=null?` · ${esc(cm(dif))} ${dif>=0?'sobre':'bajo'} la tabla`:''}</small></div><b>${esc(m2(x.h))} m</b></div>`});
  if(!rows.length){box.hidden=true;return}box.hidden=false;$('obsRows').innerHTML=rows.join('')}
 setInterval(renderObs,60000);
