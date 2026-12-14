@@ -1,11 +1,10 @@
 name: Pronóstico SHN
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/shn.yml', 'scripts/fetch_shn.mjs']
-  schedule:
-    - cron: '20 10,16,22 * * *'   # 7:20, 13:20 y 19:20 hora argentina
+  # Desactivado: desde los servidores de GitHub el SHN no entrega el pronóstico (probado el 14/12/2026).
+  # Reactivar el horario cuando el SHN autorice el acceso:
+  # schedule:
+  #   - cron: '20 10,16,22 * * *'   # 7:20, 13:20 y 19:20 hora argentina
 permissions:
   contents: write
 concurrency: shn
