@@ -9,8 +9,14 @@ const status = { at: new Date().toISOString(), page: null, api: null, ok: false,
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
+  const seen = [];
+  page.on('response', (x) => { if (x.url().includes('api.shn.gob.ar')) seen.push(x.status()); });
+  page.on('requestfailed', (x) => { if (x.url().includes('api.shn.gob.ar')) seen.push('falló: ' + (x.failure()?.errorText || '')); });
+  status.apiDesdeLaPagina = seen;
   const resp = await page.goto(PAGE, { waitUntil: 'domcontentloaded', timeout: 60000 });
   status.page = resp ? resp.status() : null;
+  await page.waitForTimeout(8000);
+  status.textoPagina = (await page.locator('#pm-resultado').innerText().catch(() => '')).slice(0, 200);
   const r = await page.evaluate(async (u) => {
     const x = await fetch(u, { cache: 'no-store' });
     return { s: x.status, t: await x.text() };
