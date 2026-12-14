@@ -27,8 +27,13 @@ header .in{max-width:760px;margin:0 auto}
 .place select{background:#ffffff1f;color:var(--riverInk);border:0;border-radius:10px;padding:8px 10px;min-height:44px;font:600 18px/1.1 "Barlow Condensed",sans-serif;max-width:100%}
 .place select option{color:#1c1a17}
 .inp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.inp label{font-size:14px;opacity:.95;display:block}
-.inp input{display:block;width:100%;margin-top:4px;min-height:48px;padding:8px 12px;border:0;border-radius:10px;background:#fffdf9;color:#1c1a17;font:700 24px/1 "Barlow Condensed",sans-serif}
+.sl{background:#ffffff14;border-radius:12px;padding:10px 12px 6px}
+.sl label{font-size:14px;opacity:.9;display:block}
+.sl .numin{display:block;width:100%;margin-top:4px;min-height:44px;padding:4px 10px;border:0;border-radius:8px;background:#fffdf9;color:#1c1a17;font:700 26px/1 "Barlow Condensed",sans-serif}
+.sl .numin::placeholder{font-size:18px;color:#8a8076}
+.sl input{display:block;width:100%;height:36px;margin:4px 0 0;accent-color:#f6efe3;cursor:pointer}
+.sl .ends{display:flex;justify-content:space-between;font-size:12px;opacity:.7}
+.hl{font-size:14px;opacity:.85;margin-top:12px}
 .li{font-size:13px;opacity:.75;margin:6px 0 0}
 .now{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:6px}
 .big{font-size:80px;font-weight:700;letter-spacing:-1px}
@@ -45,9 +50,9 @@ header .in{max-width:760px;margin:0 auto}
 </style>
 <header><div class="in">
 <div class="place"><select id="lugar" aria-label="Lugar de la determinante"></select></div>
-<div class="inp"><label for="calado">Calado (m)<input id="calado" type="number" step="0.01" min="0" inputmode="decimal" placeholder="ej. 1,60"></label><label for="det">Determinante (m)<input id="det" type="number" step="0.01" inputmode="decimal" placeholder="ej. 0,90"></label></div>
+<div class="inp"><div class="sl"><label for="caladoN">Calado (m)</label><input class="numin" id="caladoN" type="number" min="0" max="5" step="0.01" inputmode="decimal" placeholder="sin cargar"><input id="calado" type="range" min="1" max="2.5" step="0.01" value="1.5"><div class="ends"><span>1,00 m</span><span>2,50 m</span></div></div><div class="sl"><label for="detN">Determinante (m)</label><input class="numin" id="detN" type="number" min="0" max="8" step="0.01" inputmode="decimal" placeholder="sin cargar"><input id="det" type="range" min="0" max="2" step="0.01" value="1"><div class="ends"><span>0 m</span><span>2,00 m</span></div></div></div>
 <p class="li" id="lugInfo"></p>
-<div class="now"><div class="big num" id="hNow">–</div><div class="trend" id="trend"></div><div class="src" id="srcNow"></div></div>
+<div class="hl" id="hLab">Altura del río</div><div class="now" style="margin-top:0"><div class="big num" id="hNow">–</div><div class="trend" id="trend"></div><div class="src" id="srcNow"></div></div>
 <div class="status" id="status"></div>
 <div class="next"><div><span>Próxima pleamar (m)</span><b id="nP">–</b><span id="nPh"></span></div><div><span>Próxima bajamar (m)</span><b id="nB">–</b><span id="nBh"></span></div></div>
 </div></header>
@@ -69,6 +74,13 @@ header .in{max-width:760px;margin:0 auto}
 .leg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
 </style>
 <p class="card" style="font-size:14px;margin-top:16px;border-color:var(--warn)"><b>Ayuda para planificar, no para navegar.</b> Esta página usa los datos públicos del Servicio de Hidrografía Naval, pero no es un producto oficial. Antes de pasar un canal con poco margen, verificá con la información oficial y las condiciones del momento.</p>
+<style>
+#alert{display:flex;gap:10px;align-items:flex-start;font-size:15px;border-width:2px}
+#alert.ok{border-color:var(--ok);background:var(--okBg)}#alert.ok .ic{color:var(--ok)}#alert.bad{border-color:var(--bad);background:var(--badBg)}#alert.warn{border-color:var(--warn);background:var(--warnBg)}
+#alert b{display:block;font-size:17px}#alert p{margin:2px 0 0}#alert a{color:var(--water)}
+#alert .ic{flex:none;font:700 22px/1 "Barlow Condensed",sans-serif}
+</style>
+<section class="card" id="alert" role="status" hidden><span class="ic" id="alI">!</span><div><b id="alT"></b><p id="alP"></p></div></section>
 <section class="card fc" id="fcBox"><span class="dot"></span><div><b id="fcT">Pronóstico SHN</b><p id="fcP">Buscando pronóstico…</p></div></section>
 
 <section class="card">
@@ -242,13 +254,13 @@ function segments(E,t0,t1,n){const out=[];const st=5*MIN;let cur=null;for(let t=
 /* ---------- UI ---------- */
 function fillSelects(){const o=LUG().map(l=>`<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');$('lugar').innerHTML=o;$('lugar').value=S.lugar;}
 function lugInfo(){const L=lugar();const parts=[];if(L.interp!=null)parts.push(`Determinante en ${L.pos}. Marea interpolada entre Buenos Aires y San Fernando.`);else if(L.base!==L.id)parts.push(`Referencia: ${PORTS[L.base]}. Pleamar ${L.dtP>=0?'+':'−'}${Math.abs(L.dtP)} min, bajamar ${L.dtB>=0?'+':'−'}${Math.abs(L.dtB)} min`+(L.dhP||L.dhB?`, altura ${cm(L.dhP)} / ${cm(L.dhB)}`:'')+'.');else parts.push('Puerto con tabla propia del SHN.');$('lugInfo').textContent=parts.join(' ');
- const d=S.dets[S.lugar];$('det').value=d==null?'':d}
+ const d=S.dets[S.lugar];if(d!=null)$('det').value=d;$('detN').value=d??''}
 function dur(ms){const m=Math.round(ms/MIN),h=Math.floor(m/60);return h?`en ${h} h ${String(m%60).padStart(2,'0')} min`:`en ${m} min`}
 const SRC={pronóstico:'pronóstico SHN',perspectiva:'perspectiva SHN',tabla:'tabla SHN',modelo:'estimación'};
 
 function head(E){const now=Date.now(),h=at(E,now);
  if(h==null){$('hNow').textContent='–';return}
- $('hNow').innerHTML=m2(h)+'<small>m</small>';const nx=E.find(e=>e.t>now);$('trend').textContent=nx?(nx.k==='P'?'↑ subiendo':'↓ bajando'):'';$('srcNow').textContent=SRC[srcAt(E,now)]||'';
+ {const dd=need()!=null?num(S.dets[S.lugar]):null;$('hLab').textContent=dd!=null?`Profundidad estimada en la determinante (río ${m2(h)} m + determinante ${m2(dd)} m)`:'Altura del río sobre el cero · cargá calado y determinante para ver la profundidad';$('hNow').innerHTML=m2(dd!=null?h+dd:h)+'<small>m</small>'}const nx=E.find(e=>e.t>now);$('trend').textContent=nx?(nx.k==='P'?'↑ subiendo':'↓ bajando'):'';$('srcNow').textContent=SRC[srcAt(E,now)]||'';
  const sameDay=t=>dayKey(t)===dayKey(now);
  for(const k of ['P','B']){const e=E.find(e=>e.t>now&&e.k===k);$('n'+k).textContent=e?hm(e.t)+' · '+m2(e.h):'–';$('n'+k+'h').textContent=e?dur(e.t-now)+(sameDay(e.t)?'':' ('+fT(e.t,{weekday:'short'})+')'):''}
  const n=need(),st=$('status');if(n==null){st.style.display='none';return}
@@ -256,7 +268,7 @@ function head(E){const now=Date.now(),h=at(E,now);
  const seg=segments(E,now,now+48*H,n);const next=seg.find(s=>s.c!==c);
  const until=next?` hasta las ${hm(next.a)}${sameDay(next.a)?'':' ('+fT(next.a,{weekday:'short'})+')'}`:' por las próximas 48 h';
  const okNext=c==='bad'?seg.find(s=>s.c!=='bad'):null;
- st.innerHTML=`<b>${c==='ok'?'Se puede pasar':c==='warn'?'Se pasa con poco margen':'No hay agua suficiente'}</b>Profundidad en la determinante ${m2(depth)} m · margen ${cm(marg)}${esc(c==='bad'?(okNext?` · vuelve a haber agua a las ${hm(okNext.a)}${sameDay(okNext.a)?'':' ('+fT(okNext.a,{weekday:'short'})+')'}`:' en las próximas 48 h no alcanza'):until)}`}
+ st.innerHTML=`<b>${c==='ok'?'Se puede pasar':c==='warn'?'Se pasa con poco margen':'No hay agua suficiente'}</b>Margen ${cm(marg)} sobre el calado${esc(c==='bad'?(okNext?` · vuelve a haber agua a las ${hm(okNext.a)}${sameDay(okNext.a)?'':' ('+fT(okNext.a,{weekday:'short'})+')'}`:' en las próximas 48 h no alcanza'):until)}`}
 
 const clean=s=>s.toLowerCase().replace(/\s+/g,' ').replace(/[.\-\s]+$/,'')+'.';
 function fcBox(){const fc=FC(),box=$('fcBox');const now=Date.now();
@@ -315,21 +327,35 @@ function days(E){const now=Date.now(),g=new Map();for(const e of E){if(e.t<now-6
  $('days').innerHTML=[...g].map(([k,a])=>`<div class="day"><div class="d">${k===today?'Hoy':fT(a[0].t,{weekday:'long'})}<small>${fT(a[0].t,{day:'numeric',month:'short'})}</small></div><div class="evs">${a.map(e=>`<span class="ev ${e.k}${nd!=null?' '+cls(e.h,nd):''}" style="${e.t<now?'opacity:.45':''}">${e.k==='P'?'Pleamar':'Bajamar'} ${hm(e.t)} · <b>${m2(e.h)}</b>${tag[e.src]?`<em>${tag[e.src]}</em>`:''}</span>`).join('')}</div></div>`).join('')}
 
 let E=[];
-function all(){const now=Date.now();E=events(now-12*H,now+8*86400e3);head(E);fcBox();draw(E);wins(E);days(E)}
+function all(){renderAlert();const now=Date.now();E=events(now-12*H,now+8*86400e3);head(E);fcBox();draw(E);wins(E);days(E)}
 
-fillSelects();lugInfo();$('calado').value=S.calado??'';$('off').value=S.off;
+fillSelects();lugInfo();if(S.calado!=null)$('calado').value=S.calado;$('caladoN').value=S.calado??'';$('off').value=S.off;
 for(const b of $('seg').children){b.setAttribute('aria-pressed',+b.dataset.h===S.hrs);b.addEventListener('click',()=>{S.hrs=+b.dataset.h;store.set('hrs',S.hrs);for(const c of $('seg').children)c.setAttribute('aria-pressed',c===b);draw(E)})}
 const setLugar=v=>{S.lugar=v;store.set('lugar',v);$('lugar').value=v;lugInfo();all()};
 $('lugar').addEventListener('change',e=>setLugar(e.target.value));
-$('calado').addEventListener('input',e=>{S.calado=num(e.target.value);store.set('calado',S.calado);all()});
-$('det').addEventListener('input',e=>{const v=num(e.target.value);if(v==null)delete S.dets[S.lugar];else S.dets[S.lugar]=v;store.set('dets',S.dets);all()});
+$('calado').addEventListener('input',e=>{S.calado=num(e.target.value);$('caladoN').value=S.calado;store.set('calado',S.calado);all()});
+$('det').addEventListener('input',e=>{const v=num(e.target.value);if(v==null)delete S.dets[S.lugar];else S.dets[S.lugar]=v;store.set('dets',S.dets);$('detN').value=v??'';all()});
 $('off').addEventListener('input',e=>{S.off=num(e.target.value)||0;store.set('off',S.off);all()});
+$('caladoN').addEventListener('input',e=>{const v=num(e.target.value);S.calado=v;if(v!=null)$('calado').value=v;store.set('calado',v);all()});
+$('detN').addEventListener('input',e=>{const v=num(e.target.value);if(v==null)delete S.dets[S.lugar];else{S.dets[S.lugar]=v;$('det').value=v}store.set('dets',S.dets);all()});
 const ro=new ResizeObserver(()=>draw(E));ro.observe(svg);
 all();setInterval(all,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)all()});
 
 /* pronóstico publicado junto a la página */
-async function loadFC(){try{const r=await fetch('forecast.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const d=await r.json();const j=typeof d.json==='string'?JSON.parse(d.json):d.json;const fc=fromApi(j);if(fc){fc.fetchedAt=d.fetchedAt;FC_DB=fc;all()}}catch(e){}}
+async function loadFC(){try{const r=await fetch('forecast.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();ST={checkedAt:d.checkedAt||d.fetchedAt,ok:d.ok!==false,error:d.error};DBSTATE='ok';const j=d.json?(typeof d.json==='string'?JSON.parse(d.json):d.json):null;const fc=j?fromApi(j):null;if(fc){fc.fetchedAt=d.fetchedAt;FC_DB=fc}all()}catch(e){DBSTATE='sin acceso';all()}}
 loadFC();setInterval(loadFC,15*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadFC()});
+/* aviso cuando el pronóstico no se pudo actualizar */
+var ST=null,DBSTATE='cargando';
+function renderAlert(){const box=$('alert');if(!box)return;const now=Date.now(),fc=FC();const fmt=t=>`${fT(t,{weekday:'long',day:'numeric'})} a las ${hm(t)}`;let c=null,t='',p='';
+ const shn=' Consultá la <a href="https://www.hidro.gov.ar/oceanografia/pronostico.asp">página del SHN</a> antes de salir.';
+ if(DBSTATE==='sin acceso'){c='bad';t='Sin pronóstico del SHN';p='No se pudo cargar el pronóstico con el efecto del viento. Se muestran solo las tablas de marea.'+shn}
+ else if(ST&&ST.checkedAt&&now-Date.parse(ST.checkedAt)>7*H){c='bad';t='El pronóstico no se está actualizando';p=`La última actualización fue el ${fmt(Date.parse(ST.checkedAt))}. Lo que ves puede no incluir el efecto del viento de hoy.`+shn}
+ else if(ST&&ST.ok===false){c='bad';t='Falló la última actualización';p=`El ${fmt(Date.parse(ST.checkedAt))} no se pudo bajar el pronóstico del SHN. Se usa el último disponible o las tablas de marea.`+shn}
+ else if(fc&&now>fc.hasta+3*H){c='warn';t='Pronóstico del SHN vencido';p=`El último pronóstico era válido hasta el ${fmt(fc.hasta)} y el SHN todavía no publicó uno nuevo. Mientras tanto se usan las tablas de marea, sin la corrección por viento.`}
+ else if(DBSTATE==='ok'&&fc&&now<=fc.hasta+3*H){c='ok';t='Pronóstico del SHN al día';p=`Válido hasta el ${fmt(fc.hasta)}`+(ST&&ST.checkedAt?`. Última actualización: ${fmt(Date.parse(ST.checkedAt))}.`:'.')}
+ if(!c){box.hidden=true;return}box.hidden=false;box.className='card '+c;$('alI').textContent=c==='ok'?'✓':'!';$('alT').textContent=t;$('alP').innerHTML=p}
+setInterval(renderAlert,60000);
+
 }
 </script>
 </body>
