@@ -391,7 +391,7 @@ var ST=null,DBSTATE='cargando';
 function renderAlert(){const box=$('alert');if(!box)return;const now=Date.now(),fc=FC();const fmt=t=>`${fT(t,{weekday:'long',day:'numeric'})} a las ${hm(t)}`;let c=null,t='',p='';
  const shn=' Consultá la <a href="https://www.hidro.gov.ar/oceanografia/pronostico.asp">página del SHN</a> antes de salir.';
  if(DBSTATE==='sin acceso'){c='bad';t='Sin pronóstico del SHN';p='No se pudo cargar el pronóstico con el efecto del viento. Se muestran solo las tablas de marea.'+shn}
- else if(ST&&ST.checkedAt&&now-Date.parse(ST.checkedAt)>7*H){c='bad';t='El pronóstico no se está actualizando';p=`La última actualización fue el ${fmt(Date.parse(ST.checkedAt))}. Lo que ves puede no incluir el efecto del viento de hoy.`+shn}
+ else if(ST&&ST.checkedAt&&(now-Date.parse(ST.checkedAt)>10*H||(now-Date.parse(ST.checkedAt)>2.5*H&&(+fT(now,{hour:'numeric',hour12:false})%24)>=9))){c='bad';t='El pronóstico no se está actualizando';p=`La última actualización fue el ${fmt(Date.parse(ST.checkedAt))}. Lo que ves puede no incluir el efecto del viento de hoy.`+shn}
  else if(ST&&ST.ok===false){c='bad';t='Falló la última actualización';p=`El ${fmt(Date.parse(ST.checkedAt))} no se pudo bajar el pronóstico del SHN. Se usa el último disponible o las tablas de marea.`+shn}
  else if(fc&&now>fc.hasta+3*H){c='warn';t='Pronóstico del SHN vencido';p=`El último pronóstico era válido hasta el ${fmt(fc.hasta)} y el SHN todavía no publicó uno nuevo. Mientras tanto se usan las tablas de marea, sin la corrección por viento.`}
  else if(DBSTATE==='ok'&&fc&&now<=fc.hasta+3*H){c='ok';t='Pronóstico del SHN al día';p=`Válido hasta el ${fmt(fc.hasta)}`+(ST&&ST.checkedAt?`. Última actualización: ${fmt(Date.parse(ST.checkedAt))}.`:'.')}
