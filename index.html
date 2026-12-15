@@ -172,7 +172,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0 4px}
 <p><b>3. Entre pleamar y bajamar.</b> La altura en cada momento se obtiene con la interpolación coseno habitual de las tablas de marea:<br><span style="font-family:ui-monospace,monospace;font-size:14px">h(t) = h₁ + (h₂ − h₁) × (1 − cos(π × (t − t₁) / (t₂ − t₁))) / 2</span></p>
 <p><b>4. Profundidad y margen.</b> Profundidad = altura del río + determinante. Margen = profundidad − calado. Verde: margen de 10 cm o más; amarillo: entre 0 y 10 cm; rojo: sin agua suficiente.</p>
 <p><b>5. Desde 2027.</b> Hasta que el SHN publique las tablas nuevas, la marea astronómica se estima con constantes armónicas ajustadas a las tablas 2025–2026 (error típico de 5 a 15 cm).</p>
-<p><b>6. Corrección con alturas medidas.</b> Cada pocos minutos se leen las alturas que mide el SHN en Palermo y San Fernando. En cada mareógrafo se calcula la diferencia entre lo medido y el pronóstico para ese mismo momento, y esa diferencia se interpola con el mismo <i>f</i> del punto 2. Se suma completa al valor actual de la determinante y se va reduciendo hasta desaparecer 3 horas antes y después; de ahí en adelante queda solo el pronóstico. No se usa si la medición tiene más de 45 minutos o si se aparta más de 60 cm del pronóstico (posible falla del sensor). Se aplica en Buenos Aires, San Fernando y los puertos entre ambos.</p>
+<p><b>6. Corrección con alturas medidas.</b> Cada pocos minutos se leen las alturas que mide el SHN en sus mareógrafos. En cada mareógrafo se calcula la diferencia entre lo medido y el pronóstico para ese mismo momento, y esa diferencia se interpola con el mismo <i>f</i> del punto 2. Se suma completa al valor actual de la determinante y se va reduciendo hasta desaparecer 3 horas antes y después; de ahí en adelante queda solo el pronóstico. No se usa si la medición tiene más de 45 minutos o si se aparta más de 60 cm del pronóstico (posible falla del sensor). Se aplica en los puertos con mareógrafo propio (Buenos Aires, San Fernando, La Plata, Martín García y Oyarvide) y en los intermedios: entre Buenos Aires y San Fernando, y Quilmes entre Buenos Aires y La Plata.</p>
 <p style="color:var(--mute)">Es una aproximación lineal: no reemplaza una tabla oficial para esos puertos.</p>
 </div>
 </details>
@@ -295,8 +295,8 @@ const eh=(E,e)=>e.h+(E.corr?E.corr(e.t):0);
 const NC_AGE=45*MIN,NC_MAX=0.6,NC_FADE=3*H;let NC=null,NCWHY='';
 function obsTime(x){const t=Date.parse(x.t+(/[zZ]|[+-]\d\d:\d\d$/.test(x.t)?'':'-03:00'));const c=ST&&ST.checkedAt?Date.parse(ST.checkedAt):Infinity;return Math.min(t,c)}
 function fcAt(p,t){return at0(withForecast(p,astro(p,t-36*H,t+36*H),FC()),t)}
-function nowcast(){NCWHY='';const L=lugar();let w;if(L.b2){NCWHY='sinest';return null}if(L.interp!=null)w={BSAS:1-L.interp,SANF:L.interp};else if(L.id==='BSAS')w={BSAS:1};else if(L.id==='SANF')w={SANF:1};else{NCWHY='lejos';return null}
- const o=ST&&ST.obs;if(!o){NCWHY='sin datos';return null}const now=Date.now(),K={BSAS:'BSAS',SANF:'SFER'},st={};let why='sin datos';
+function nowcast(){NCWHY='';const L=lugar();const K={BSAS:'BSAS',SANF:'SFER',LPLA:'LPLA',MAGA:'MAGA',OYAR:'OYAR'};let w;if(L.interp!=null)w={BSAS:1-L.interp,[L.b2||'SANF']:L.interp};else if(K[L.id]&&L.base===L.id)w={[L.id]:1};else{NCWHY='lejos';return null}
+ const o=ST&&ST.obs;if(!o){NCWHY='sin datos';return null}const now=Date.now(),st={};let why='sin datos';
  for(const p in w){const x=o[K[p]];if(!x||x.h==null||!isFinite(x.h))continue;const t=obsTime(x);if(!isFinite(t))continue;if(now-t>NC_AGE){why='viejo';continue}
   const f=fcAt(p,t);if(f==null)continue;const r=x.h-f;if(Math.abs(r)>NC_MAX){why='raro';continue}st[p]={t,h:x.h,f,r}}
  const ks=Object.keys(st);if(!ks.length){NCWHY=why;return null}let r=0,sw=0;for(const p of ks){r+=w[p]*st[p].r;sw+=w[p]}
@@ -319,7 +319,7 @@ const SRC={medido:'con alturas medidas',pronóstico:'pronóstico SHN',perspectiv
 function head(E){const now=Date.now(),h=at(E,now);
  if(h==null){$('hNow').textContent='–';return}
  {const dd=need()!=null?num(S.dets[S.lugar]):null;$('hLab').textContent=dd!=null?`Profundidad estimada en la determinante (río ${m2(h)} m + determinante ${m2(dd)} m)`:'Altura del río sobre el cero · cargá calado y determinante para ver la profundidad';$('hNow').innerHTML=m2(dd!=null?h+dd:h)+'<small>m</small>'}const nx=E.find(e=>e.t>now);$('trend').textContent=nx?(nx.k==='P'?'↑ subiendo':'↓ bajando'):'';$('srcNow').textContent=NC?`con alturas medidas (${hm(NC.t)})`:(SRC[srcAt(E,now)]||'');
- {const dd=need()!=null?num(S.dets[S.lugar]):0,h0=at0(E,now),nn=$('ncNote');const N={BSAS:'Palermo',SANF:'San Fernando'};
+ {const dd=need()!=null?num(S.dets[S.lugar]):0,h0=at0(E,now),nn=$('ncNote');const N={BSAS:'Palermo',SANF:'San Fernando',LPLA:'La Plata',MAGA:'Martín García',OYAR:'Oyarvide'};
   if(NC){nn.textContent=`Corregido con lo medido a las ${hm(NC.t)}: `+Object.keys(NC.st).map(p=>`${N[p]} ${cm(NC.st[p].r)}`).join(', ')+` respecto del pronóstico (${cm(NC.r)} acá). Sin corregir: ${m2(h0+dd)} m.`}
   else nn.textContent=NCWHY==='lejos'?'':NCWHY==='sinest'?'Sin corrección con alturas medidas para este puerto: se muestra el pronóstico del SHN.':NCWHY==='viejo'?'Las alturas medidas tienen más de 45 minutos: se muestra solo el pronóstico del SHN.':NCWHY==='raro'?'Las alturas medidas se apartan demasiado del pronóstico (posible falla del sensor): se muestra solo el pronóstico del SHN.':'Sin alturas medidas recientes: se muestra solo el pronóstico del SHN.'}
  const sameDay=t=>dayKey(t)===dayKey(now);
@@ -433,8 +433,8 @@ setInterval(methodView,60000);
 
 /* alturas observadas */
 function renderObs(){const box=$('obs');if(!box)return;const o=ST&&ST.obs;if(!o||!Object.keys(o).length){box.hidden=true;return}
- const N={BSAS:'Buenos Aires (Palermo)',SFER:'San Fernando'};const now=Date.now();
- const rows=['BSAS','SFER'].filter(k=>o[k]&&o[k].h!=null).map(k=>{const x=o[k],t=Math.min(Date.parse(x.t+(/[zZ]|[+-]\d\d:\d\d$/.test(x.t)?'':'-03:00')),ST.checkedAt?Date.parse(ST.checkedAt):Infinity),p=k==='SFER'?'SANF':'BSAS',fv=fcAt(p,t),dif=fv!=null?x.h-fv:null,old=now-t>3*H;
+ const N={BSAS:'Buenos Aires (Palermo)',SFER:'San Fernando',LPLA:'La Plata',MAGA:'Isla Martín García',OYAR:'Oyarvide'};const now=Date.now(),cur=lugar().id;
+ const rows=['BSAS','SFER','LPLA'].concat(cur==='MAGA'||cur==='OYAR'?[cur]:[]).filter(k=>o[k]&&o[k].h!=null).map(k=>{const x=o[k],t=Math.min(Date.parse(x.t+(/[zZ]|[+-]\d\d:\d\d$/.test(x.t)?'':'-03:00')),ST.checkedAt?Date.parse(ST.checkedAt):Infinity),p=k==='SFER'?'SANF':k,fv=fcAt(p,t),dif=fv!=null?x.h-fv:null,old=now-t>3*H;
   return `<div class="row"><div>${esc(N[k])}<br><small>medido el ${esc(fT(t,{weekday:'short',day:'numeric'}))} a las ${esc(hm(t))}${old?' · dato viejo':''}${dif!=null?` · ${esc(cm(dif))} ${dif>=0?'sobre':'bajo'} el pronóstico`:''}</small></div><b>${esc(m2(x.h))} m</b></div>`});
  if(!rows.length){box.hidden=true;return}box.hidden=false;$('obsRows').innerHTML=rows.join('')}
 setInterval(renderObs,60000);
