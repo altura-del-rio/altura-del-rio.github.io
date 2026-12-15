@@ -187,10 +187,6 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0 4px}
 <p style="color:var(--mute)">Es una aproximación lineal: no reemplaza una tabla oficial para esos puertos.</p>
 </div>
 </details>
-<details class="card">
-<summary>Ajuste manual</summary>
-<div class="f"><label for="off">Corrección manual (m)<small>Se suma a todo. Dejala en 0 salvo que sepas que el río está distinto a lo previsto.</small></label><input id="off" type="number" step="0.05" inputmode="decimal" value="0"></div>
-</details>
 
 <p class="note">Alturas en metros sobre el plano de reducción de cada puerto (el “0” de las cartas). Orden de prioridad: pronóstico del <a href="https://www.hidro.gov.ar/oceanografia/pronostico.asp">SHN</a> con efecto del viento; luego la perspectiva del día siguiente; luego las tablas de marea oficiales del SHN (diciembre 2026). Desde el 1 de enero de 2027, hasta que el SHN publique las tablas nuevas, la marea astronómica es una estimación calculada a partir de las tablas 2025–2026 (error típico de 5 a 15 cm): con un margen chico, verificá antes de salir. Núñez, Olivos, Canal Costanero y San Isidro se interpolan entre Buenos Aires y San Fernando, y Quilmes entre Buenos Aires y La Plata, según la ubicación de su determinante. Atalaya tiene tabla propia del SHN; General Lavalle usa la de San Clemente del Tuyú. El SHN no da pronóstico propio para Atalaya: se usa el promedio de las zonas interior y exterior, y la medición real de Atalaya corrige el valor actual.</p>
 </div>
@@ -214,7 +210,7 @@ const PRESETS=[
  {id:'ATAL',name:'Puerto Atalaya',base:'ATAL',dtP:0,dtB:0,dhP:0,dhB:0,pos:'S 35° 00,68′ W 57° 32,19′'},
  {id:'LAVA',name:'Puerto Gral. Lavalle',base:'SCLE',dtP:60,dtB:60,dhP:0,dhB:0,obs:true,pos:'S 36° 19,54′ W 56° 54,83′',note:'Se usa la tabla del SHN de San Clemente del Tuyú (Muelle), el puerto con tabla más cercano, con las pleamares y bajamares 60 minutos más tarde y la misma altura. El SHN no publica correcciones para General Lavalle: el retraso de 60 minutos es una estimación por el recorrido de la marea por la ría y conviene verificarlo en el lugar.'}];
 const store={get(k,d){try{const v=localStorage.getItem('altura-rio.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('altura-rio.'+k,JSON.stringify(v))}catch(e){}}};
-const S={lugar:store.get('lugar','BSAS'),calado:store.get('calado',null),dets:store.get('dets',{}),custom:store.get('custom',[]),off:store.get('off',0),hrs:store.get('hrs',24),paste:store.get('paste',null)};
+const S={lugar:store.get('lugar','BSAS'),calado:store.get('calado',null),dets:store.get('dets',{}),custom:store.get('custom',[]),off:0,hrs:store.get('hrs',24),paste:store.get('paste',null)};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fT=(t,o)=>new Intl.DateTimeFormat('es-AR',Object.assign({timeZone:TZ},o)).format(t);
@@ -406,13 +402,13 @@ function days(E){const now=Date.now(),g=new Map();for(const e of E){if(e.t<now-6
 let E=[];
 function all(){renderAlert();try{renderObs()}catch(e){};try{methodView()}catch(e){};const now=Date.now();E=events(now-12*H,now+8*86400e3);NC=nowcast();if(NC){const r=NC.r;E.corr=t=>{const d=Math.abs(t-now);return d>=NC_FADE?0:r*(1+Math.cos(Math.PI*d/NC_FADE))/2}}head(E);fcBox();draw(E);wins(E);days(E)}
 
-fillSelects();lugInfo();if(S.calado!=null)$('calado').value=S.calado;$('caladoN').value=S.calado??'';$('off').value=S.off;
+fillSelects();lugInfo();if(S.calado!=null)$('calado').value=S.calado;$('caladoN').value=S.calado??'';
 for(const b of $('seg').children){b.setAttribute('aria-pressed',+b.dataset.h===S.hrs);b.addEventListener('click',()=>{S.hrs=+b.dataset.h;store.set('hrs',S.hrs);for(const c of $('seg').children)c.setAttribute('aria-pressed',c===b);draw(E)})}
 const setLugar=v=>{S.lugar=v;store.set('lugar',v);$('lugar').value=v;lugInfo();all()};
 $('lugar').addEventListener('change',e=>setLugar(e.target.value));
 $('calado').addEventListener('input',e=>{S.calado=num(e.target.value);$('caladoN').value=S.calado;store.set('calado',S.calado);all()});
 $('det').addEventListener('input',e=>{const v=num(e.target.value);if(v==null)delete S.dets[S.lugar];else S.dets[S.lugar]=v;store.set('dets',S.dets);$('detN').value=v??'';all()});
-$('off').addEventListener('input',e=>{S.off=num(e.target.value)||0;store.set('off',S.off);all()});
+
 $('caladoN').addEventListener('input',e=>{const v=num(e.target.value);S.calado=v;if(v!=null)$('calado').value=v;store.set('calado',v);all()});
 $('detN').addEventListener('input',e=>{const v=num(e.target.value);if(v==null)delete S.dets[S.lugar];else{S.dets[S.lugar]=v;$('det').value=v}store.set('dets',S.dets);all()});
 const ro=new ResizeObserver(()=>draw(E));ro.observe(svg);
