@@ -177,7 +177,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0 4px}
 <summary>Cómo se calcula</summary>
 <div style="font-size:15px">
 <p><b>1. Fuente.</b> Para Buenos Aires (Muelle de Pescadores) y San Fernando se usan las pleamares y bajamares de las Tablas de Marea del SHN. Donde hay pronóstico del SHN vigente, sus valores corregidos por viento reemplazan a los de la tabla; el día siguiente se aplica la «perspectiva» del SHN como una corrección que varía a lo largo del día.</p>
-<p><b>2. Puertos intermedios.</b> Núñez, Olivos, Canal Costanero y San Isidro no tienen tabla oficial. Se ubica cada determinante sobre la línea que une el mareógrafo de Buenos Aires en Palermo (S 34° 33′ 39″ W 58° 23′ 56″) con el de San Fernando (S 34° 26′ 02″ W 58° 32′ 25″) y se calcula qué fracción <i>f</i> del camino hacia San Fernando le corresponde. Puerto Quilmes se calcula igual, pero entre Buenos Aires y La Plata (mareógrafo aprox. S 34° 50′ W 57° 53′), donde la marea llega unas 2 horas antes que a Buenos Aires. Para cada pleamar y bajamar:</p>
+<p><b>2. Puertos intermedios.</b> Núñez, Olivos, Canal Costanero y San Isidro no tienen tabla oficial. Se ubica cada determinante sobre la línea que une el mareógrafo de Buenos Aires en Palermo (S 34° 33′ 39″ W 58° 23′ 56″) con el de San Fernando (S 34° 26′ 02″ W 58° 32′ 25″) y se calcula qué fracción <i>f</i> del camino hacia San Fernando le corresponde. Puerto Quilmes se calcula igual, pero entre Buenos Aires y La Plata (mareógrafo en S 34° 50′ 02″ W 57° 52′ 49″), donde la marea llega unas 2 horas antes que a Buenos Aires. Para cada pleamar y bajamar:</p>
 <p style="font-family:ui-monospace,monospace;font-size:14px;background:var(--bg);padding:10px;border-radius:8px">hora = hora BA + f × (hora SF − hora BA)<br>altura = altura BA + f × (altura SF − altura BA)</p>
 <div class="scroll"><table style="border-collapse:collapse;font-size:14px;width:100%"><thead><tr><th style="text-align:left;padding:4px">Lugar</th><th style="text-align:left;padding:4px">Determinante</th><th style="text-align:right;padding:4px">f</th></tr></thead><tbody id="mTab"></tbody></table></div>
 <p id="mEx"></p>
@@ -206,7 +206,7 @@ const PRESETS=[
  {id:'OLIV',name:'Puerto Olivos',base:'BSAS',interp:0.480,pos:'S 34° 30,33′ W 58° 28,45′'},
  {id:'NUNE',name:'Puerto Núñez',base:'BSAS',interp:0.271,pos:'S 34° 32,09′ W 58° 26,9′'},
  {id:'BSAS',name:'Puerto de Buenos Aires',base:'BSAS',dtP:0,dtB:0,dhP:0,dhB:0},
- {id:'QUIL',name:'Puerto de Quilmes',base:'BSAS',interp:0.384,b2:'LPLA',pos:'S 34° 42,05′ W 58° 13,73′'},
+ {id:'QUIL',name:'Puerto de Quilmes',base:'BSAS',interp:0.382,b2:'LPLA',pos:'S 34° 42,05′ W 58° 13,73′'},
  {id:'LPLA',name:'Puerto de La Plata',base:'LPLA',dtP:0,dtB:0,dhP:0,dhB:0},
  {id:'ATAL',name:'Puerto Atalaya',base:'ATAL',dtP:0,dtB:0,dhP:0,dhB:0,pos:'S 35° 00,68′ W 57° 32,19′'},
  {id:'LAVA',name:'Puerto Gral. Lavalle',base:'SCLE',dtP:60,dtB:60,dhP:0,dhB:0,obs:true,pos:'S 36° 19,54′ W 56° 54,83′',note:'Se usa la tabla del SHN de San Clemente del Tuyú (Muelle), el puerto con tabla más cercano, con las pleamares y bajamares 60 minutos más tarde y la misma altura. El SHN no publica correcciones para General Lavalle: el retraso de 60 minutos es una estimación por el recorrido de la marea por la ría y conviene verificarlo en el lugar.'}];
