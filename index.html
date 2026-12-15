@@ -212,7 +212,7 @@ const PRESETS=[
  {id:'QUIL',name:'Puerto de Quilmes',base:'BSAS',interp:0.381,b2:'LPLA',pos:'S 34° 42,05′ W 58° 13,73′'},
  {id:'LPLA',name:'Puerto de La Plata',base:'LPLA',dtP:0,dtB:0,dhP:0,dhB:0},
  {id:'ATAL',name:'Puerto Atalaya',base:'ATAL',dtP:0,dtB:0,dhP:0,dhB:0,pos:'S 35° 00,68′ W 57° 32,19′'},
- {id:'LAVA',name:'Puerto Gral. Lavalle',base:'SCLE',dtP:0,dtB:0,dhP:0,dhB:0,obs:true,pos:'S 36° 19,54′ W 56° 54,83′',note:'Se usa la tabla del SHN de San Clemente del Tuyú (Muelle), el puerto con tabla más cercano: el SHN no publica correcciones para General Lavalle, y dentro de la ría la marea puede llegar más tarde y algo más baja.'}];
+ {id:'LAVA',name:'Puerto Gral. Lavalle',base:'SCLE',dtP:60,dtB:60,dhP:0,dhB:0,obs:true,pos:'S 36° 19,54′ W 56° 54,83′',note:'Se usa la tabla del SHN de San Clemente del Tuyú (Muelle), el puerto con tabla más cercano, con las pleamares y bajamares 60 minutos más tarde y la misma altura. El SHN no publica correcciones para General Lavalle: el retraso de 60 minutos es una estimación por el recorrido de la marea por la ría y conviene verificarlo en el lugar.'}];
 const store={get(k,d){try{const v=localStorage.getItem('altura-rio.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('altura-rio.'+k,JSON.stringify(v))}catch(e){}}};
 const S={lugar:store.get('lugar','BSAS'),calado:store.get('calado',null),dets:store.get('dets',{}),custom:store.get('custom',[]),off:store.get('off',0),hrs:store.get('hrs',24),paste:store.get('paste',null)};
 const $=id=>document.getElementById(id);
