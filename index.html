@@ -19,6 +19,17 @@ button,input,textarea,select{font:inherit;color:inherit}
 button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>
+/* computadora: dos columnas */
+@media (min-width:1100px){
+ body>header>.in{max-width:1240px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 36px;align-items:start}
+ header .hc2{padding-top:4px}
+ body>main{max-width:1240px;display:grid;grid-template-columns:minmax(0,1.75fr) minmax(320px,1fr);grid-template-areas:"b a" "b c";grid-template-rows:auto 1fr;gap:0 24px;align-items:start}
+ main>.ca{grid-area:a}main>.cb{grid-area:b}main>.cc{grid-area:c}
+ main>.cb>.card:first-child{margin-top:16px}
+ body #chart{height:400px}
+}
+</style>
 </head>
 <body>
 <style>
@@ -50,13 +61,13 @@ header .in{max-width:760px;margin:0 auto}
 .next span{font-size:14px;opacity:.85}
 </style>
 <header><div class="in">
-<div class="place"><select id="lugar" aria-label="Lugar de la determinante"></select></div>
+<div class="hc1"><div class="place"><select id="lugar" aria-label="Lugar de la determinante"></select></div>
 <div class="inp"><div class="sl"><label for="caladoN">Calado (m)</label><input class="numin" id="caladoN" type="number" min="0" max="5" step="0.01" inputmode="decimal" placeholder="sin cargar"><input id="calado" type="range" min="1" max="2.5" step="0.01" value="1.5"><div class="ends"><span>1,00 m</span><span>2,50 m</span></div></div><div class="sl"><label for="detN">Determinante (m)</label><input class="numin" id="detN" type="number" min="0" max="8" step="0.01" inputmode="decimal" placeholder="sin cargar"><input id="det" type="range" min="0" max="2" step="0.01" value="1"><div class="ends"><span>0 m</span><span>2,00 m</span></div></div></div>
 <p class="li" id="lugInfo"></p>
-<div class="hl" id="hLab">Altura del río</div><div class="now" style="margin-top:0"><div class="big num" id="hNow">–</div><div class="trend" id="trend"></div><div class="src" id="srcNow"></div></div><p class="li" id="ncNote" style="margin:-8px 0 12px"></p>
+</div><div class="hc2"><div class="hl" id="hLab">Altura del río</div><div class="now" style="margin-top:0"><div class="big num" id="hNow">–</div><div class="trend" id="trend"></div><div class="src" id="srcNow"></div></div><p class="li" id="ncNote" style="margin:-8px 0 12px"></p>
 <div class="status" id="status"></div>
 <div class="next"><div><span>Próxima pleamar (m)</span><b id="nP">–</b><span id="nPh"></span></div><div><span>Próxima bajamar (m)</span><b id="nB">–</b><span id="nBh"></span></div></div>
-</div></header>
+</div></div></header>
 
 <style>
 #disc{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
@@ -95,7 +106,7 @@ header .in{max-width:760px;margin:0 auto}
 .leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:6px}
 .leg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
 </style>
-<p class="card" style="font-size:14px;margin-top:16px;border-color:var(--warn)"><b>Ayuda para planificar, no para navegar.</b> Nada reemplaza la verificación y el conocimiento del patrón o capitán. Las alturas y profundidades son estimaciones y pueden diferir de las reales. <a href="#" id="discOpen">Ver aviso completo</a></p>
+<div class="ca"><p class="card" style="font-size:14px;margin-top:16px;border-color:var(--warn)"><b>Ayuda para planificar, no para navegar.</b> Nada reemplaza la verificación y el conocimiento del patrón o capitán. Las alturas y profundidades son estimaciones y pueden diferir de las reales. <a href="#" id="discOpen">Ver aviso completo</a></p>
 <style>
 #alert{display:flex;gap:10px;align-items:flex-start;font-size:15px;border-width:2px}
 #alert.ok{border-color:var(--ok);background:var(--okBg)}#alert.ok .ic{color:var(--ok)}#alert.bad{border-color:var(--bad);background:var(--badBg)}#alert.warn{border-color:var(--warn);background:var(--warnBg)}
@@ -112,7 +123,7 @@ header .in{max-width:760px;margin:0 auto}
 <section class="card" id="obs" hidden><h3>Altura medida por el SHN</h3><div id="obsRows"></div><p style="margin:6px 0 0;font-size:13px;color:var(--mute)">Medición en el mareógrafo de cada puerto, no en la determinante elegida. Para el dato al minuto: <a href="https://www.hidro.gob.ar/oceanografia/AlturasMareas.asp">alturas de marea del SHN</a>.</p></section>
 <section class="card fc" id="fcBox"><span class="dot"></span><div><b id="fcT">Pronóstico SHN</b><p id="fcP">Buscando pronóstico…</p></div></section>
 
-<section class="card">
+</div><div class="cb"><section class="card">
 <div class="seg" id="seg"><button data-h="24" aria-pressed="true">24 h</button><button data-h="72" aria-pressed="false">3 días</button><button data-h="168" aria-pressed="false">7 días</button></div>
 <h3 id="chT" style="font:700 20px/1.15 'Barlow Condensed',sans-serif;margin:0 0 2px"></h3><p class="sub" id="chS" style="margin:0 0 6px;font-size:14px"></p>
 <svg id="chart" role="img" aria-label="Gráfico de altura del río"></svg>
@@ -143,7 +154,7 @@ h2{font-size:26px;font-weight:700;margin:24px 0 4px}
 </div>
 
 <h2>Pleamares y bajamares</h2>
-<section class="card" id="days" style="margin-top:8px"></section>
+<section class="card" id="days" style="margin-top:8px"></section></div><div class="cc">
 
 <style>
 details.card summary{cursor:pointer;font-weight:600;min-height:28px}
@@ -182,6 +193,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0 4px}
 </details>
 
 <p class="note">Alturas en metros sobre el plano de reducción de cada puerto (el “0” de las cartas). Orden de prioridad: pronóstico del <a href="https://www.hidro.gov.ar/oceanografia/pronostico.asp">SHN</a> con efecto del viento; luego la perspectiva del día siguiente; luego las tablas de marea oficiales del SHN (diciembre 2026). Desde el 1 de enero de 2027, hasta que el SHN publique las tablas nuevas, la marea astronómica es una estimación calculada a partir de las tablas 2025–2026 (error típico de 5 a 15 cm): con un margen chico, verificá antes de salir. Banco Chico, Km 153 y Punta Piedras usan las diferencias de hora y altura que publica el SHN; Núñez, Olivos, Canal Costanero y San Isidro se interpolan entre Buenos Aires y San Fernando según la ubicación de su determinante.</p>
+</div>
 </main>
 
 <script>
@@ -404,7 +416,7 @@ $('off').addEventListener('input',e=>{S.off=num(e.target.value)||0;store.set('of
 $('caladoN').addEventListener('input',e=>{const v=num(e.target.value);S.calado=v;if(v!=null)$('calado').value=v;store.set('calado',v);all()});
 $('detN').addEventListener('input',e=>{const v=num(e.target.value);if(v==null)delete S.dets[S.lugar];else{S.dets[S.lugar]=v;$('det').value=v}store.set('dets',S.dets);all()});
 const ro=new ResizeObserver(()=>draw(E));ro.observe(svg);
-all();setInterval(all,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)all()});
+all();setInterval(all,60000);{let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(all,200)})}document.addEventListener('visibilitychange',()=>{if(!document.hidden)all()});
 
 /* pronóstico publicado junto a la página */
 async function loadFC(){try{const r=await fetch('forecast.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();ST={checkedAt:d.checkedAt||d.fetchedAt,ok:d.ok!==false,error:d.error,obs:d.obs};DBSTATE='ok';const j=d.json?(typeof d.json==='string'?JSON.parse(d.json):d.json):null;const fc=j?fromApi(j):null;if(fc){fc.fetchedAt=d.fetchedAt;FC_DB=fc}all()}catch(e){DBSTATE='sin acceso';all()}}
