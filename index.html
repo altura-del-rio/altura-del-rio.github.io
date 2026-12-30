@@ -189,7 +189,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0 4px}
 </div>
 </details>
 
-<p class="note">Alturas en metros sobre el plano de reducción de cada puerto (el “0” de las cartas). Orden de prioridad: pronóstico del <a href="https://www.hidro.gov.ar/oceanografia/pronostico.asp">SHN</a> con efecto del viento; luego la perspectiva del día siguiente; luego las tablas de marea oficiales del SHN (diciembre 2026). Desde el 1 de enero de 2027, hasta que el SHN publique las tablas nuevas, la marea astronómica es una estimación calculada a partir de las tablas 2025–2026 (error típico de 5 a 15 cm): con un margen chico, verificá antes de salir. Núñez, Olivos, Canal Costanero y San Isidro se interpolan entre Buenos Aires y San Fernando, y Quilmes entre Buenos Aires y La Plata, según la ubicación de su determinante. Atalaya tiene tabla propia del SHN; General Lavalle usa la de San Clemente del Tuyú. El SHN no da pronóstico propio para Atalaya: se usa el promedio de las zonas interior y exterior, y la medición real de Atalaya corrige el valor actual.</p>
+<p class="note">Alturas en metros sobre el plano de reducción de cada puerto (el “0” de las cartas). Orden de prioridad: pronóstico del <a href="https://www.hidro.gov.ar/oceanografia/pronostico.asp">SHN</a> con efecto del viento; luego la perspectiva del día siguiente; luego las tablas de marea oficiales del SHN (2026 y 2027). Más allá de las tablas publicadas, la marea astronómica es una estimación calculada a partir de las tablas anteriores (error típico de 5 a 15 cm): con un margen chico, verificá antes de salir. Núñez, Olivos, Canal Costanero y San Isidro se interpolan entre Buenos Aires y San Fernando, y Quilmes entre Buenos Aires y La Plata, según la ubicación de su determinante. Atalaya tiene tabla propia del SHN; General Lavalle usa la de San Clemente del Tuyú. El SHN no da pronóstico propio para Atalaya: se usa el promedio de las zonas interior y exterior, y la medición real de Atalaya corrige el valor actual.</p>
 </div>
 </main>
 
@@ -413,7 +413,15 @@ $('det').addEventListener('input',e=>{const v=num(e.target.value);if(v==null)del
 $('caladoN').addEventListener('input',e=>{const v=num(e.target.value);S.calado=v;if(v!=null)$('calado').value=v;store.set('calado',v);all()});
 $('detN').addEventListener('input',e=>{const v=num(e.target.value);if(v==null)delete S.dets[S.lugar];else{S.dets[S.lugar]=v;$('det').value=v}store.set('dets',S.dets);all()});
 const ro=new ResizeObserver(()=>draw(E));ro.observe(svg);
-all();setInterval(all,60000);{let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(all,200)})}document.addEventListener('visibilitychange',()=>{if(!document.hidden)all()});
+/* tablas oficiales del SHN publicadas en el repo (tablas/AAAA.json): reemplazan a la estimación */
+async function loadTables(){const y0=new Date().getFullYear(),off={};
+ for(const y of [y0-1,y0,y0+1]){try{const r=await fetch(`tablas/${y}.json`,{cache:'no-cache'});if(!r.ok)continue;const d=await r.json();
+  for(const p in d){if(!TAB[p])continue;(off[p]=off[p]||[]).push(...d[p].map(([t,h])=>({t:Date.parse(t),h:+h})).filter(e=>isFinite(e.t)&&isFinite(e.h)))}}catch(e){}}
+ let ch=false;for(const p in off){const o=off[p].sort((a,b)=>a.t-b.t);if(o.length<100)continue;const a=o[0].t,b=o[o.length-1].t;
+  const ev=TAB[p].filter(e=>e.t<a-3*H||e.t>b+3*H).concat(o).sort((x,y)=>x.t-y.t);
+  ev.forEach((e,i)=>{const p_=ev[i-1]?.h,n_=ev[i+1]?.h;e.k=(p_==null?e.h>n_:n_==null?e.h>p_:e.h>p_&&e.h>n_)?'P':'B';e.src='tabla'});TAB[p]=ev;ch=true}
+ if(ch)all()}
+all();loadTables();setInterval(all,60000);{let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(all,200)})}document.addEventListener('visibilitychange',()=>{if(!document.hidden)all()});
 
 /* pronóstico publicado junto a la página */
 async function loadFC(){try{const r=await fetch('forecast.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();ST={checkedAt:d.checkedAt||d.fetchedAt,ok:d.ok!==false,error:d.error,obs:d.obs};DBSTATE='ok';const j=d.json?(typeof d.json==='string'?JSON.parse(d.json):d.json):null;const fc=j?fromApi(j):null;if(fc){fc.fetchedAt=d.fetchedAt;FC_DB=fc}all()}catch(e){DBSTATE='sin acceso';all()}}
